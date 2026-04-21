@@ -1,0 +1,9 @@
+[package]
+name = "snn-drone-ecs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+arc-swap = "1.9.1"
+macroquad = "0.4.14"
+rand = "0.10.1"
