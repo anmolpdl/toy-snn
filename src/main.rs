@@ -4,14 +4,15 @@ mod ui;
 
 use std::thread;
 use std::time::{Duration, Instant};
+
 use crate::core::SnnCore;
 use crate::core::engine::SnnSystems;
 use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
-    let n_neurons = 42;
-    let connectivity = 0.15;
+    let n_neurons = 100;
+    let connectivity = 0.05;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -47,8 +48,9 @@ fn main() {
                 tick_counter = 0;
                 last_report = Instant::now();
             }
-            i_ext[0] = 500.0; //manual injection
-            i_ext[2] = 250.0;
+            let rand_choice = (rand::random::<f32>() * 10.0).ceil() as usize;
+            i_ext[rand_choice] = 500.0; //manual injection
+            // i_ext[2] = 250.0;
             
             accumulated_time += last_real_time.elapsed().as_secs_f32() * 1000.0;
             last_real_time = Instant::now();
@@ -81,7 +83,6 @@ fn main() {
                     &snn.synapses.row_offsets,
                 );
                 last_publish = Instant::now();
-
             }
 
             thread::yield_now();
