@@ -6,7 +6,7 @@ pub struct NeuralBuffer {
     pub theta: Vec<f32>,
     pub trace_pre: Vec<f32>,
     pub trace_post: Vec<f32>,
-    pub spikes: Vec<bool>,
+    pub spikes: Vec<u32>,
 }
 
 pub struct SynapticBuffer {

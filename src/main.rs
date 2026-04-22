@@ -5,14 +5,14 @@ mod ui;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::core::SnnCore;
+use crate::core::{SnnCore};
 use crate::core::engine::SnnSystems;
 use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
     let n_neurons = 100;
-    let connectivity = 0.05;
+    let connectivity = 0.015;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -48,7 +48,16 @@ fn main() {
                 tick_counter = 0;
                 last_report = Instant::now();
             }
-            let rand_choice = (rand::random::<f32>() * 10.0).ceil() as usize;
+
+            // Checking for resize
+            // let current_snap = shared_state.get_snapshot();
+            // if current_snap.size != snn.neurons.v_m.len() && current_snap.size != 0 {
+            //     println!("Resizing engine to {}", current_snap.size);
+            //     // snn = SnnCore::new(&SnnConfig { size: current_snap.size, ..config })
+            // }
+
+            // manual input
+            let rand_choice = (rand::random::<f32>() * (n_neurons as f32 /10.)).ceil() as usize;
             i_ext[rand_choice] = 500.0; //manual injection
             // i_ext[2] = 250.0;
             
@@ -57,8 +66,8 @@ fn main() {
             let mut did_update = false;
 
             while accumulated_time >= dt {
-                i_ext[0] = 500.0; //manual injection
-                i_ext[2] = 250.0;
+                // i_ext[0] = 500.0; //manual injection
+                // i_ext[2] = 250.0;
                 
                 // snn.system_integrate(&i_ext);
                 SnnSystems::integrate(&mut snn.neurons, &snn.config, &i_ext);
@@ -82,6 +91,7 @@ fn main() {
                     &snn.synapses.targets,
                     &snn.synapses.row_offsets,
                 );
+                snn.neurons.spikes.fill(0);
                 last_publish = Instant::now();
             }
 

@@ -23,7 +23,7 @@ impl SnnSystems {
                 //triggered
             //println!("Neuron {}:: DEBUG inside system_spike, voltage: {}, threshold: {}, row_offsets: {:?}", i, n.v_m[i], n.theta[i], s.row_offsets);
 
-                n.spikes[i] = true;
+                n.spikes[i] += 1;
                 n.v_m[i] = c.v_rest;
                 n.trace_pre[i] += 1.0;
 
@@ -38,8 +38,6 @@ impl SnnSystems {
                     n.trace_post[target] += 0.5;
                 }
 
-            } else {
-                n.spikes[i] = false;
             }
         }
     }
@@ -50,7 +48,7 @@ impl SnnSystems {
         let depression_factor = 0.1; // penalty for out-of-sync
 
         for i in 0..c.size {
-            if n.spikes[i] {
+            if n.spikes[i] > 0 {
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
 
@@ -72,7 +70,7 @@ impl SnnSystems {
 
         for i in 0..c.size {
             n.theta[i] = theta_base + (n.theta[i] - theta_base) * theta_decay;
-            if n.spikes[i] {
+            if n.spikes[i] > 0 {
                 n.theta[i] += theta_step;
             }
 

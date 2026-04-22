@@ -9,7 +9,7 @@ impl SnnCore {
             theta: vec![-50.0; size], // default threshold
             trace_pre: vec![0.0; size],
             trace_post: vec![0.0; size],
-            spikes: vec![false; size],
+            spikes: vec![0; size],
         };
 
         let mut weights = Vec::new();
