@@ -1,6 +1,7 @@
 pub mod engine;
 pub mod init;
 
+// Neural components
 pub struct NeuralBuffer {
     pub v_m: Vec<f32>,
     pub theta: Vec<f32>,
@@ -9,13 +10,14 @@ pub struct NeuralBuffer {
     pub spikes: Vec<u32>,
 }
 
+// Synaptic components
 pub struct SynapticBuffer {
     pub weights: Vec<f32>,
     pub targets: Vec<usize>,
     pub row_offsets: Vec<usize>,
 }
 
-
+// Config components
 pub struct SnnConfig {
     pub size: usize,
     pub dt: f32,
@@ -23,6 +25,7 @@ pub struct SnnConfig {
     pub v_rest: f32,
 }
 
+// Main world entity
 pub struct SnnCore {
     pub neurons: NeuralBuffer,
     pub synapses: SynapticBuffer,

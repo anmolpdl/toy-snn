@@ -5,14 +5,18 @@ mod ui;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use macroquad::input::{KeyCode, is_key_pressed};
+
 use crate::core::{SnnCore};
 use crate::core::engine::SnnSystems;
 use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
-    let n_neurons = 100;
-    let connectivity = 0.015;
+    let mut n_neurons = 1000;
+    let mut connectivity = 0.001;
+
+    let mut resize_tick = 0;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -28,7 +32,8 @@ fn main() {
             &snn.synapses.weights,
             &snn.synapses.targets,
             &snn.synapses.row_offsets,
-        );
+        );        
+        
 
         let mut i_ext = vec![0.0; n_neurons];
         let mut last_real_time = Instant::now(); 
@@ -43,18 +48,21 @@ fn main() {
         loop {
             // register engine runs/s 
             tick_counter += 1;
-            if last_report.elapsed() >= Duration::from_secs(1) {
+            if last_report.elapsed() >= Duration::from_secs(10) {
                 println!("Engine speed: {} Hz", tick_counter);
                 tick_counter = 0;
                 last_report = Instant::now();
             }
 
             // Checking for resize
-            // let current_snap = shared_state.get_snapshot();
-            // if current_snap.size != snn.neurons.v_m.len() && current_snap.size != 0 {
-            //     println!("Resizing engine to {}", current_snap.size);
-            //     // snn = SnnCore::new(&SnnConfig { size: current_snap.size, ..config })
-            // }
+            let current_snap = shared_state.get_snapshot();
+            if current_snap.size != snn.neurons.v_m.len() && current_snap.size != 0 {
+                println!("Resizing Core to {}", current_snap.size);
+                n_neurons = current_snap.size;
+                
+                snn = SnnCore::new(n_neurons, connectivity);
+                i_ext = vec![0.0; n_neurons];
+            }
 
             // manual input
             let rand_choice = (rand::random::<f32>() * (n_neurons as f32 /10.)).ceil() as usize;
@@ -95,7 +103,27 @@ fn main() {
                 last_publish = Instant::now();
             }
 
+            // resizing logic
+            // if tick_counter - resize_tick >= 10000000 {
+            //     n_neurons += 10;
+            //     println!("RESIZING to {}", n_neurons);
+            //     connectivity -= 0.02;
+            //     snn = SnnCore::new(n_neurons, connectivity);
+            //     shared_state.publish_snapshot(
+            //         &snn.neurons.v_m,
+            //         &snn.neurons.spikes,
+            //         &snn.neurons.theta,
+            //         &snn.synapses.weights,
+            //         &snn.synapses.targets,
+            //         &snn.synapses.row_offsets,
+            //     );
+            //     i_ext = vec![0.0; n_neurons];
+                
+            //     resize_tick = tick_counter;
+            // }
+            
             thread::yield_now();
+
             //thread::sleep(Duration::from_micros(100));
         }
     });

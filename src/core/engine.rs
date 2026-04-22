@@ -1,3 +1,5 @@
+use macroquad::input::is_key_pressed;
+
 use crate::core::{NeuralBuffer, SynapticBuffer, SnnConfig};
 
 pub struct SnnSystems;
@@ -73,8 +75,6 @@ impl SnnSystems {
             if n.spikes[i] > 0 {
                 n.theta[i] += theta_step;
             }
-
         }
-        
     }
 }

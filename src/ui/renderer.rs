@@ -4,9 +4,105 @@ use crate::ui::NodeSprite;
 
 pub struct RenderSystems;
 
+const NODE_SIZE: f32 = 2.0; 
+const PULSE_SIZE: f32 = 2.0;
+
 impl RenderSystems {
   pub fn clear_bg() {
-    clear_background(Color::new(0.4, 0.55, 0.4, 1.0));
+    let base_sage = Color::new(0.4, 0.55, 0.4, 1.0);
+    // let center_sage = Color::new(0.45, 0.55, 0.45, 1.0);
+
+    clear_background(base_sage);
+    // draw_circle(
+    //   screen_width() / 2.0, 
+    //   screen_height() / 2.0, 
+    //   screen_width() * 0.4, 
+    //   center_sage
+    // );
+  }
+
+  // System: apply repulsive and attractive forces on neurons
+  pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
+    let repulsion_s = 0.1;
+    let attraction_s = 5.;
+    let gravity = 5.;
+    
+    let size = sprites.len();
+    let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
+
+    // repulsion: neurons push away from each other
+    for i in 0..size {
+      for j in i+1..size {
+        if i == j { continue; }
+        let diff = sprites[i].pos - sprites[j].pos;
+        let dist_sq = diff.length_squared() + 100.0; // softening factor
+
+        let force = diff.normalize() * (repulsion_s * 1000000. / dist_sq);
+        
+        sprites[i].vel += force * dt;
+        sprites[j].vel -= force * dt;
+      }
+
+      // gravity: everything towards center
+      let to_center = center - sprites[i].pos;
+      sprites[i].vel += to_center * gravity * dt;
+    }
+
+    // attraction due to weights
+    for i in 0..size {
+      let start = s.row_offsets[i];
+      let end = s.row_offsets[i+1];
+
+      for idx in start..end {
+        let target_id = s.targets[idx];
+        let weight = s.weights[idx];
+
+        if weight > 0.1 && target_id < size {
+          let diff = sprites[target_id].pos - sprites[i].pos;
+          let dist = diff.length();
+
+          let force = diff.normalize_or_zero() * (dist * weight * attraction_s);
+          sprites[i].vel += force * dt;
+          sprites[target_id].vel -= force * dt;
+        }
+      }
+    }
+  }
+
+  // System: animate sprites to target positions and apply friction
+  pub fn animate_physics_step(sprites: &mut [NodeSprite], dt: f32) {
+    let friction = 0.95;
+    let max_vel = 20.0;
+    let margin = 40.0;
+    let w = screen_width();
+    let h = screen_height();
+
+    for s in sprites.iter_mut() {
+      s.vel = s.vel.clamp_length_max(max_vel);
+      
+      s.pos += s.vel * dt;
+      s.vel *= friction;
+
+
+      if s.pos.x < margin {
+        s.pos.x = margin;
+        s.vel.x *= -0.8;
+      } else if s.pos.x > w - margin{
+        s.pos.x = w - margin;
+        s.vel.x *= -0.8;
+      }
+
+      if s.pos.y < margin {
+        s.pos.y = margin;
+        s.vel.y *= -0.8;
+      } else if s.pos.y > h - margin {
+        s.pos.y = h - margin;
+        s.vel.y *= -0.8;
+      }
+      // clamping final values
+      // s.pos.x = s.pos.x.clamp(50.0,screen_width()-50.0);
+      // s.pos.y = s.pos.y.clamp(50.0,screen_height()-50.0);
+    }
   }
 
   // System: draw synapse connections between neurons
@@ -23,15 +119,15 @@ impl RenderSystems {
           let target_id = s.targets[idx];
           let p2 = sprites[target_id].pos;
 
-          let thickness = (weight * 0.5).clamp(0.8, 5.0);
+          let thickness = (weight * 0.5).clamp(0.8, 8.0);
           let alpha = (weight/5.0).clamp(0.1, 0.4);
-          // let color = Color::new(
-          //   0.9 * (1.0-weight/5.0),
-          //   0.6 + (weight/10.0),
-          //   1.0,
-          //   alpha
-          // );
-          let color = Color::new(0.1, 0.1, 0.1, alpha);
+          let color = Color::new(
+            0.1 + (weight/10.0),
+            0.1,
+            0.3,
+            alpha
+          );
+          // let color = Color::new(0.1, 0.1, 0.1, alpha);
           draw_line(p1.x, p1.y, p2.x, p2.y, thickness, color);
         }
       }
@@ -91,7 +187,7 @@ impl RenderSystems {
 
       for i in 0..s.size {
           // mapping neuron index to screen regions
-          sprites[i].target_pos = if i < s.size / 5 {
+          sprites[i].vel = if i < s.size / 5 {
               let norm_idx = i as f32 / (input_count-1.0).max(1.0);
               Vec2::new(w * 0.1, v_margin + norm_idx * usable_h)
           } else if i > s.size * 5/6 {
@@ -118,7 +214,7 @@ impl RenderSystems {
       let factor = 1.0 - f32::exp(-speed*dt);
       
       for s in sprites.iter_mut() {
-          s.pos = s.pos.lerp(s.target_pos, factor);
+          s.pos = s.pos.lerp(s.vel, factor);
       }
   }
 
@@ -131,8 +227,8 @@ impl RenderSystems {
           s.energy *= decay;
           if s.energy < 0.01 {s.energy = 0.0}
 
-          let base_size = 6.0;
-          let pulse_amplitude = 7.0;
+          let base_size = NODE_SIZE;
+          let pulse_amplitude = PULSE_SIZE;
           s.size = base_size + s.energy * pulse_amplitude;
       }
   }

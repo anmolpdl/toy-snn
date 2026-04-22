@@ -32,7 +32,7 @@ impl SnnCore {
         }
         // Replacement ends
 
-        println!("ROW offsets after new:: {:?}", row_offsets);
+        // println!("ROW offsets after new:: {:?}", row_offsets);
         let mut current_offset = 0;
         for i in 0..size {
             for j in 0..size {
