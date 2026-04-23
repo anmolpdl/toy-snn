@@ -13,10 +13,14 @@ use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
-    let mut n_neurons = 1000;
-    let mut connectivity = 0.001;
+    let mut n_neurons = 100;
+    let mut connectivity = 0.02;
 
-    let mut resize_tick = 0;
+    let mut sim_time = 0.;
+    
+    // custom pulse every X ms
+    let pulse_interval = 100.;
+    let pulse_duration = 30.;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -65,17 +69,25 @@ fn main() {
             }
 
             // manual input
-            let rand_choice = (rand::random::<f32>() * (n_neurons as f32 /10.)).ceil() as usize;
-            i_ext[rand_choice] = 500.0; //manual injection
-            // i_ext[2] = 250.0;
+            // let rand_choice = (rand::random::<f32>() * (n_neurons as f32 /10.)).ceil() as usize;
+            // i_ext[rand_choice] = 500.0; //manual injection
             
             accumulated_time += last_real_time.elapsed().as_secs_f32() * 1000.0;
             last_real_time = Instant::now();
             let mut did_update = false;
 
             while accumulated_time >= dt {
-                // i_ext[0] = 500.0; //manual injection
-                // i_ext[2] = 250.0;
+                // increase simulation time
+                sim_time += dt;
+
+                // custom signal injection
+                if sim_time % pulse_interval < pulse_duration {
+                    for i in 0..((n_neurons/20) as usize) {
+                        i_ext[i] = 800.0;
+                    }
+                } else {
+                    i_ext.fill(0.);
+                }
                 
                 // snn.system_integrate(&i_ext);
                 SnnSystems::integrate(&mut snn.neurons, &snn.config, &i_ext);
@@ -103,28 +115,7 @@ fn main() {
                 last_publish = Instant::now();
             }
 
-            // resizing logic
-            // if tick_counter - resize_tick >= 10000000 {
-            //     n_neurons += 10;
-            //     println!("RESIZING to {}", n_neurons);
-            //     connectivity -= 0.02;
-            //     snn = SnnCore::new(n_neurons, connectivity);
-            //     shared_state.publish_snapshot(
-            //         &snn.neurons.v_m,
-            //         &snn.neurons.spikes,
-            //         &snn.neurons.theta,
-            //         &snn.synapses.weights,
-            //         &snn.synapses.targets,
-            //         &snn.synapses.row_offsets,
-            //     );
-            //     i_ext = vec![0.0; n_neurons];
-                
-            //     resize_tick = tick_counter;
-            // }
-            
             thread::yield_now();
-
-            //thread::sleep(Duration::from_micros(100));
         }
     });
 

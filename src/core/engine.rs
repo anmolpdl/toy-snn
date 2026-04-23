@@ -46,8 +46,8 @@ impl SnnSystems {
 
     // System 3: STDP (Plasticity)
     pub fn stdp(n: &mut NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
-        let learning_rate = 0.05;
-        let depression_factor = 0.1; // penalty for out-of-sync
+        let learning_rate = 0.2;
+        let depression_factor = 0.15; // penalty for out-of-sync
 
         for i in 0..c.size {
             if n.spikes[i] > 0 {

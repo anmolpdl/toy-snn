@@ -4,8 +4,8 @@ use crate::ui::NodeSprite;
 
 pub struct RenderSystems;
 
-const NODE_SIZE: f32 = 2.0; 
-const PULSE_SIZE: f32 = 2.0;
+const NODE_SIZE: f32 = 7.0; 
+const PULSE_SIZE: f32 = 7.0;
 
 impl RenderSystems {
   pub fn clear_bg() {
@@ -23,9 +23,9 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 0.1;
-    let attraction_s = 5.;
-    let gravity = 5.;
+    let repulsion_s = 1.;
+    let attraction_s = 2.;
+    let gravity = 2.;
     
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
