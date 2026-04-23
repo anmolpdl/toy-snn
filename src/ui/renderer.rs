@@ -4,8 +4,6 @@ use crate::ui::NodeSprite;
 
 pub struct RenderSystems;
 
-const NODE_SIZE: f32 = 7.0; 
-const PULSE_SIZE: f32 = 7.0;
 
 impl RenderSystems {
   pub fn clear_bg() {
@@ -33,7 +31,7 @@ impl RenderSystems {
     // repulsion: neurons push away from each other
     for i in 0..size {
       for j in i+1..size {
-        if i == j { continue; }
+        if i == j || sprites[j].health < 0.1 { continue; }
         let diff = sprites[i].pos - sprites[j].pos;
         let dist_sq = diff.length_squared() + 100.0; // softening factor
 
@@ -71,7 +69,7 @@ impl RenderSystems {
 
   // System: animate sprites to target positions and apply friction
   pub fn animate_physics_step(sprites: &mut [NodeSprite], dt: f32) {
-    let friction = 0.95;
+    let friction = 0.8;
     let max_vel = 20.0;
     let margin = 40.0;
     let w = screen_width();
@@ -119,11 +117,13 @@ impl RenderSystems {
           let target_id = s.targets[idx];
           let p2 = sprites[target_id].pos;
 
-          let thickness = (weight * 0.5).clamp(0.8, 8.0);
+          let activity_boost = if s.spikes[i] > 0 || s.spikes[target_id] > 0 {2.} else {1.};
+
+          let thickness = (weight * 0.5 * activity_boost).clamp(0.8, 8.0);
           let alpha = (weight/5.0).clamp(0.1, 0.4);
           let color = Color::new(
             0.1 + (weight/10.0),
-            0.1,
+            0.1 + (activity_boost/5.),
             0.3,
             alpha
           );
@@ -220,16 +220,15 @@ impl RenderSystems {
 
   // System: animation decay to cool down pulse
   pub fn animate_sprite_energy(sprites: &mut [NodeSprite], dt: f32) {
+      let node_size: f32 = 6.5 - (sprites.len() as f32 / 400.).min(6.); 
+      let pulse_size: f32 = 6.5 - (sprites.len() as f32 / 400.).min(6.);
       for s in sprites.iter_mut() {
           let half_life = 0.3; // seconds for energy to drop by half
           let decay = f32::powf(0.5, dt/half_life);
 
           s.energy *= decay;
           if s.energy < 0.01 {s.energy = 0.0}
-
-          let base_size = NODE_SIZE;
-          let pulse_amplitude = PULSE_SIZE;
-          s.size = base_size + s.energy * pulse_amplitude;
+          s.size = node_size + s.energy * pulse_size;
       }
   }
 
@@ -241,6 +240,9 @@ impl RenderSystems {
           if s.spikes[i] > 0 {
               // snap to large size when spiked, decay back 
               sprite.energy = 1.0;
+              sprite.health = (sprite.health + 0.1).min(1.0);
+          } else {
+            sprite.health -= 0.02 * dt; 
           }
 
           let rest_color = Color::new(0.9, 0.9, 0.8, 1.0);
@@ -250,8 +252,9 @@ impl RenderSystems {
               rest_color.r + (spike_color.r - rest_color.r) * sprite.energy,
               rest_color.g + (spike_color.g - rest_color.g) * sprite.energy,
               rest_color.b + (spike_color.b - rest_color.b) * sprite.energy,
-              1.0
+              sprite.health
           )
       }
   }
+
 }

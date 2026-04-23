@@ -1,5 +1,3 @@
-use macroquad::input::is_key_pressed;
-
 use crate::core::{NeuralBuffer, SynapticBuffer, SnnConfig};
 
 pub struct SnnSystems;
@@ -46,8 +44,8 @@ impl SnnSystems {
 
     // System 3: STDP (Plasticity)
     pub fn stdp(n: &mut NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
-        let learning_rate = 0.2;
-        let depression_factor = 0.15; // penalty for out-of-sync
+        let learning_rate = 0.6;
+        let depression_factor = 0.05; // penalty for out-of-sync
 
         for i in 0..c.size {
             if n.spikes[i] > 0 {
@@ -74,6 +72,43 @@ impl SnnSystems {
             n.theta[i] = theta_base + (n.theta[i] - theta_base) * theta_decay;
             if n.spikes[i] > 0 {
                 n.theta[i] += theta_step;
+            }
+        }
+    }
+
+    // System 5: Weight decay
+    pub fn weight_decay(synapses: &mut SynapticBuffer) {
+        let decay_rate = 0.999;
+        for w in synapses.weights.iter_mut() {
+            *w *= decay_rate;
+
+            if *w < 0.001 { *w = 0.; }
+        }
+    }
+
+    // System 6: Structural plasticity - birth synapses occasionally
+    pub fn structural_plasticity(n: &NeuralBuffer, s: &mut SynapticBuffer) {
+        let sprout_chance = 0.05;
+
+        for i in 0..n.v_m.len() {
+            // only sprout from spiking neurons
+            if n.spikes[i] > 0 && rand::random::<f32>() < sprout_chance {
+                // pick random potential neighbor
+                let target = (rand::random::<f32>() * (n.v_m.len() as f32)) as usize;
+                
+                if i == target || target >= n.v_m.len() { continue; }
+
+                let start = s.row_offsets[i];
+                let end = s.row_offsets[i+1];
+
+                // recycle decayed synapse
+                for idx in start..end {
+                    if s.weights[idx] <= 0.001 {
+                        s.targets[idx] = target;
+                        s.weights[idx] = 0.5; // init weight
+                        break;
+                    }
+                }
             }
         }
     }

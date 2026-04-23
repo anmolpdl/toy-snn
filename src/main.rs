@@ -13,14 +13,15 @@ use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
-    let mut n_neurons = 100;
-    let mut connectivity = 0.02;
+    let mut n_neurons = 20 * 10;
+    let mut connectivity = 0.5 / 10.;
 
     let mut sim_time = 0.;
     
     // custom pulse every X ms
-    let pulse_interval = 100.;
-    let pulse_duration = 30.;
+    let pulse_interval_a = 100.;
+    let pulse_interval_b = 170.;
+    let pulse_duration = 40.;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -68,26 +69,35 @@ fn main() {
                 i_ext = vec![0.0; n_neurons];
             }
 
-            // manual input
-            // let rand_choice = (rand::random::<f32>() * (n_neurons as f32 /10.)).ceil() as usize;
-            // i_ext[rand_choice] = 500.0; //manual injection
             
             accumulated_time += last_real_time.elapsed().as_secs_f32() * 1000.0;
             last_real_time = Instant::now();
             let mut did_update = false;
+            
+            let group_size = n_neurons / 20;
+            let second_group_idx = n_neurons * 4/5;
 
             while accumulated_time >= dt {
                 // increase simulation time
                 sim_time += dt;
 
-                // custom signal injection
-                if sim_time % pulse_interval < pulse_duration {
-                    for i in 0..((n_neurons/20) as usize) {
-                        i_ext[i] = 800.0;
+                i_ext.fill(0.);
+                // if !(sim_time % pulse_interval_a < pulse_duration) && !(sim_time % pulse_interval_b < pulse_duration) {
+                // }
+                // manual signal injection
+                if sim_time % pulse_interval_a < pulse_duration {
+                    // heartbeat
+                    for i in 0..group_size {
+                        i_ext[i] = 1000.0;
                     }
-                } else {
-                    i_ext.fill(0.);
-                }
+                } 
+                if (sim_time+100.) % pulse_interval_b < pulse_duration {
+                    // rival heartbeat
+                    for i in  second_group_idx..second_group_idx+group_size {
+                        i_ext[i] = 1200.0;
+                    }
+                } 
+                
                 
                 // snn.system_integrate(&i_ext);
                 SnnSystems::integrate(&mut snn.neurons, &snn.config, &i_ext);
@@ -97,6 +107,10 @@ fn main() {
                 SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config);
 
                 SnnSystems::homeostasis(&mut snn.neurons, &snn.config);
+
+                SnnSystems::weight_decay(&mut snn.synapses);
+
+                SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses);
                 
                 accumulated_time -= dt;
                 did_update = true;

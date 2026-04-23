@@ -13,6 +13,7 @@ pub struct NodeSprite {
     pub color: Color,
     pub size: f32,
     pub energy: f32,
+    pub health: f32 // 1: Healthy, 0: dead
 }
 
 pub async fn run(state_handle: Arc<SharedState>) {
@@ -29,7 +30,8 @@ pub async fn run(state_handle: Arc<SharedState>) {
             vel: Vec2::ZERO,
             color: BLUE,
             size: 5.0,
-            energy: 0.
+            energy: 0.,
+            health: 1.
         }
         })
         .collect();
@@ -58,7 +60,8 @@ pub async fn run(state_handle: Arc<SharedState>) {
                         vel: Vec2::ZERO,
                         color: Color::new(0.9, 0.9, 0.8, 1.0),
                         size: 5.0,
-                        energy: 0.0
+                        energy: 0.0,
+                        health: 1.0,
                     }
                 })
                 .collect();
