@@ -21,8 +21,8 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 1.;
-    let attraction_s = 2.;
+    let repulsion_s = 2.;
+    let attraction_s = 5.;
     let gravity = 2.;
     
     let size = sprites.len();
@@ -31,11 +31,11 @@ impl RenderSystems {
     // repulsion: neurons push away from each other
     for i in 0..size {
       for j in i+1..size {
-        if i == j || sprites[j].health < 0.1 { continue; }
+        if i == j || sprites[j].health < 0.25 { continue; }
         let diff = sprites[i].pos - sprites[j].pos;
         let dist_sq = diff.length_squared() + 100.0; // softening factor
 
-        let force = diff.normalize() * (repulsion_s * 1000000. / dist_sq);
+        let force = diff.normalize() * (repulsion_s * 1000000. / (dist_sq + 10.));
         
         sprites[i].vel += force * dt;
         sprites[j].vel -= force * dt;
@@ -242,7 +242,7 @@ impl RenderSystems {
               sprite.energy = 1.0;
               sprite.health = (sprite.health + 0.1).min(1.0);
           } else {
-            sprite.health -= 0.02 * dt; 
+            sprite.health -= 0.05 * dt; 
           }
 
           let rest_color = Color::new(0.9, 0.9, 0.8, 1.0);

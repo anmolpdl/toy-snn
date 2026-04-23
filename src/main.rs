@@ -13,15 +13,18 @@ use crate::state::SharedState;
 use std::sync::Arc;
 
 fn main() {
-    let mut n_neurons = 20 * 10;
-    let mut connectivity = 0.5 / 10.;
+    let mut n_neurons = 20 * 4;
+    let mut connectivity = 0.3 / 4.;
 
     let mut sim_time = 0.;
     
+    let mut current_seed_idx = 0;
+    let mut visited_stack: Vec<usize> = Vec::new();
     // custom pulse every X ms
-    let pulse_interval_a = 100.;
-    let pulse_interval_b = 170.;
-    let pulse_duration = 40.;
+    // let pulse_interval_a = 180.;
+    // let pulse_interval_b = 137.;
+    // let pulse_duration_a = 160.;
+    // let pulse_duration_b = 107.;
 
     // 1. State
     let shared_state = Arc::new(SharedState::new());
@@ -74,8 +77,12 @@ fn main() {
             last_real_time = Instant::now();
             let mut did_update = false;
             
-            let group_size = n_neurons / 20;
-            let second_group_idx = n_neurons * 4/5;
+            // let group_size = n_neurons / 10;
+            
+            // let second_group_idx = n_neurons * 4/5;
+            // let relay_interval = 1000.;
+            // let pulse_duration = 100.;
+            // let casual_delay = 500.;
 
             while accumulated_time >= dt {
                 // increase simulation time
@@ -85,25 +92,101 @@ fn main() {
                 // if !(sim_time % pulse_interval_a < pulse_duration) && !(sim_time % pulse_interval_b < pulse_duration) {
                 // }
                 // manual signal injection
-                if sim_time % pulse_interval_a < pulse_duration {
-                    // heartbeat
-                    for i in 0..group_size {
-                        i_ext[i] = 1000.0;
-                    }
-                } 
-                if (sim_time+100.) % pulse_interval_b < pulse_duration {
-                    // rival heartbeat
-                    for i in  second_group_idx..second_group_idx+group_size {
-                        i_ext[i] = 1200.0;
-                    }
-                } 
+                // if sim_time % pulse_interval_a < pulse_duration_a {
+                //     let progress = (sim_time % pulse_interval_a) / pulse_duration_a;
+                //     let amplitude = (progress * std::f32::consts::PI).sin();
+                    
+                //     // heartbeat
+                //     for i in 0..group_size {
+                //         i_ext[i] = 1000.0 * amplitude;
+                //     }
+                // } 
+                // if (sim_time+100.) % pulse_interval_b < pulse_duration_b {
+                //     let progress = (sim_time % pulse_interval_b) / pulse_duration_b;
+                //     let amplitude = (progress * std::f32::consts::PI).cos();
+                //     // rival heartbeat
+                //     for i in  second_group_idx..second_group_idx+group_size {
+                //         i_ext[i] = 1200.0 * amplitude;
+                //     }
+                // } 
+
+                // if sim_time % relay_interval < pulse_duration {
+                //     let progress = (sim_time % relay_interval) / pulse_duration;
+                //     let amplitude = (progress * std::f32::consts::PI).sin();
+                    
+                //     // heartbeat
+                //     for i in 0..group_size {
+                //         i_ext[i] = 2000.0 * amplitude;
+                //         // i_ext[i] = 3000.0;
+                //     }
+                // }
                 
+                // let b_start_time = sim_time % relay_interval;
+                // if b_start_time > casual_delay && b_start_time < (casual_delay + pulse_duration) {
+                //     let progress = (b_start_time - casual_delay) / pulse_duration;
+                //     let amplitude = (progress * std::f32::consts::PI).sin();
+                    
+                //     // heartbeat
+                //     for i in second_group_idx..second_group_idx+group_size {
+                //         i_ext[i] = 1000.0 * amplitude;
+                //         // i_ext[i] = 3000.0;
+                //     }
+                // }
+
+                // migrating wave
+                // let migration_speed: f32 = 0.0005;
+                // let center_idx = ((sim_time * migration_speed).sin() * 0.5 + 0.5) * (n_neurons as f32);
+                // let window_size = 5.;
+                // for i in 0..n_neurons {
+                //     let dist = (i as f32 - center_idx).abs();
+                //     if dist < window_size {
+                //         i_ext[i] = 400. * (1.0 - dist/window_size);
+                //     }
+                // }
                 
-                // snn.system_integrate(&i_ext);
+                // migrating food
+                if sim_time % 1000. < 0.0001 {
+                    let start = snn.synapses.row_offsets[current_seed_idx];
+                    let end = snn.synapses.row_offsets[current_seed_idx+1];
+
+                    // find strongest neighbor
+                    let mut best_neighbor = current_seed_idx;
+                    let mut max_w = -1.;
+
+                    for idx in start..end {
+                        if snn.synapses.weights[idx] > max_w && !visited_stack.contains(&snn.synapses.targets[idx]) {
+                            max_w = snn.synapses.weights[idx];
+                            best_neighbor = snn.synapses.targets[idx];
+                        }
+                    }
+
+                    if best_neighbor != current_seed_idx {
+                        visited_stack.push(current_seed_idx);
+                        if visited_stack.len() > 12 { visited_stack.remove(0); }
+                        current_seed_idx = best_neighbor;
+                    } else {
+                        // if stuck jump
+                        current_seed_idx = (rand::random::<f32>() * n_neurons as f32) as usize;
+                        visited_stack.clear();
+                    }
+
+                    // current_seed_idx = best_neighbor;
+                }
+
+                let start = snn.synapses.row_offsets[current_seed_idx];
+                let end = snn.synapses.row_offsets[current_seed_idx];
+
+                i_ext[current_seed_idx] = 500.;
+                for idx in start..end {
+                    let target = snn.synapses.targets[idx];
+                    i_ext[target] = 100.;
+                }
+
+                
                 SnnSystems::integrate(&mut snn.neurons, &snn.config, &i_ext);
-                // snn.system_spike();
+                
                 SnnSystems::spike(&mut snn.neurons, &snn.synapses, &snn.config);
-                // snn.system_stdp();
+                
                 SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config);
 
                 SnnSystems::homeostasis(&mut snn.neurons, &snn.config);
@@ -112,6 +195,8 @@ fn main() {
 
                 SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses);
                 
+                SnnSystems::synaptic_scaling(&mut snn.synapses, &snn.config);
+
                 accumulated_time -= dt;
                 did_update = true;
             }
