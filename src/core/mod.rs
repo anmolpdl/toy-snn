@@ -23,12 +23,37 @@ pub struct SynapticBuffer {
 
 // Config components
 pub struct SnnConfig {
-    pub size: usize,
-    pub dt: f32,
-    pub tau_m: f32,
+    pub n_neurons: usize,
+    pub connectivity: f32,
+    
     pub v_rest: f32,
-    pub tau_stdp: f32,
-    pub neuronal_budget: f32,
+    
+    pub max_spike_delay: usize,
+
+    // LIF system
+    pub lif_tau_m: f32,
+    pub stdp_tau: f32,
+    pub spike_global_inhibition: f32,
+    
+
+    // STDP system
+    pub stdp_learning_rate: f32,
+    pub stdp_depression_factor: f32,
+
+    // Threshold homeostasis system
+    pub homeostasis_theta_decay: f32,
+    pub homeostasis_theta_base: f32,
+    pub homeostasis_theta_step: f32,
+
+    // Weight decay system
+    pub weight_decay_rate: f32,
+
+    // Structural plasticity system
+    pub structural_sprout_chance: f32,
+    
+    // Synaptic scaling system
+    pub synaptic_neuronal_budget: f32,
+
 }
 
 // Main world entity

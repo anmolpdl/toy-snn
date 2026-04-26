@@ -1,32 +1,55 @@
 use crate::core::{SnnCore, NeuralBuffer, SynapticBuffer, SnnConfig};
 
 impl SnnCore {
-    pub fn new(size: usize, conn_density: f32) -> Self {
-        let dt = 0.001;
-        let max_delay = 16;
+    pub fn new() -> Self {
+        let config = SnnConfig {
+            n_neurons: 400,
+            connectivity: 1.5,
+
+            v_rest: -70.0,
+            lif_tau_m: 20.0,
+            stdp_tau: 20.0,
+            
+            max_spike_delay: 16,
+            
+            spike_global_inhibition: 0.05, // how much each spike inhibits
+            
+            stdp_learning_rate: 0.1, // how fast to learn
+            stdp_depression_factor: 0.02, // penalty for out-of-sync
+
+            homeostasis_theta_base: -50.,
+            homeostasis_theta_decay: 0.995,
+            homeostasis_theta_step: 0.2,
+
+            weight_decay_rate: 0.9998,
+
+            structural_sprout_chance: 0.2,
+            
+            synaptic_neuronal_budget: 20.0,
+        };
 
         let neurons = NeuralBuffer {
-            v_m: vec![-70.0; size],
-            theta: vec![-50.0; size], // default threshold
-            trace_pre: vec![0.0; size],
-            trace_post: vec![0.0; size],
-            spikes: vec![0; size],
+            v_m: vec![-70.0; config.n_neurons],
+            theta: vec![-50.0; config.n_neurons], // default threshold
+            trace_pre: vec![0.0; config.n_neurons],
+            trace_post: vec![0.0; config.n_neurons],
+            spikes: vec![0; config.n_neurons],
 
-            spike_queue: vec![vec![0.; max_delay]; size],
+            spike_queue: vec![vec![0.; config.max_spike_delay]; config.n_neurons],
         };
 
         let mut weights = Vec::new();
         let mut targets = Vec::new();
-        let mut row_offsets = vec![0; size+1];
+        let mut row_offsets = vec![0; config.n_neurons+1];
         let mut delays = Vec::new();
         //
         // Replacement manual wiring
         let mut count = 0;
-        for i in 0..size {
-            for j in 0..size {
+        for i in 0..config.n_neurons {
+            for j in 0..config.n_neurons {
                 if i == j { continue; } // no self talk
 
-                if rand::random::<f32>() < conn_density {
+                if rand::random::<f32>() < (config.connectivity / config.n_neurons as f32) {
                     weights.push(rand::random::<f32>() * 2.5 + 0.5);
                     targets.push(j);
 
@@ -38,42 +61,18 @@ impl SnnCore {
         }
         // Replacement ends
 
-        // println!("ROW offsets after new:: {:?}", row_offsets);
-        // let mut current_offset = 0;
-        // for i in 0..size {
-        //     for j in 0..size {
-        //         if i == j { continue; } // for self loops
-
-        //         if rand::random::<f32>() < conn_density {
-        //             weights.push(rand::random::<f32>() * 2.0);
-        //             targets.push(j);
-        //             current_offset += 1;
-        //         }
-        //     }
-        //     row_offsets[i+1] = current_offset;
-        // }
-
         let synapses = SynapticBuffer {
             weights,
             targets,
             row_offsets,
             delays
         };
-
-        let config = SnnConfig {
-            size,
-            dt,
-            tau_m: 20.0,
-            v_rest: -70.0,
-            tau_stdp: 20.0,
-            neuronal_budget: 20.0,
-        };
+        
 
         Self {
             neurons,
             synapses,
             config,
         }
-
     }
 }
