@@ -6,7 +6,7 @@ pub struct Pulse {
     pub(crate) interval: f32
 }
 pub enum ExtSignal<'a> {
-    SinPulse{pulse: Pulse, offset: f32, group_size: f32},
+    SinPulse{pulse: Pulse, offset: f32, group_size: f32, group_offset: usize},
     MigratingFood{amplitude: f32, migration_period: f32, current_food_index: &'a mut usize, visited_stack: &'a mut Vec<usize>, stack_memory: usize},
 }
 
@@ -17,22 +17,21 @@ impl SnnSystems {
 
     // System 0: External signal input
     pub fn ext_signal(choice: ExtSignal, sim_time: f32, s: &SynapticBuffer, c: &SnnConfig, i_ext: &mut[f32]) {
+        i_ext.fill(0.);
         match choice {
-            ExtSignal::SinPulse{pulse, offset, group_size}=> { 
+            ExtSignal::SinPulse{pulse, offset, group_size, group_offset}=> { 
+                
                 if (sim_time + offset) % pulse.interval < pulse.duration {
                     let progress = (sim_time % pulse.interval) / pulse.duration;
                     let amplitude = (progress * std::f32::consts::PI).sin();
 
                     for i in 0..((c.n_neurons as f32 * group_size).ceil() as usize) {
-                        i_ext[i] = pulse.magnitude * amplitude;
+                        i_ext[i + group_offset] = pulse.magnitude * amplitude;
                     }
                 }
             },
             
             ExtSignal::MigratingFood{amplitude, migration_period, current_food_index, visited_stack, stack_memory} => { 
-                i_ext.fill(0.);
-
-                
                 if sim_time % migration_period < 0.0001 {
                     let start = s.row_offsets[*current_food_index];
                     let end = s.row_offsets[*current_food_index + 1];
@@ -66,16 +65,17 @@ impl SnnSystems {
 
     // System 1: Leaky Integrate and Fire
     pub fn lif(n: &mut NeuralBuffer, c: &SnnConfig, i_ext: &[f32]) {
-        let trace_decay = f32::exp(-1. / c.stdp_tau);
+        let trace_decay = f32::exp(-c.dt / c.stdp_tau);
 
         for i in 0..c.n_neurons {
             let queue = &mut n.spike_queue[i];
             let q_len = queue.len();
+
             // pull from queue
             let rx_synaptic_io = queue[0];
 
-            let leak = (-(n.v_m[i] - c.v_rest)) * (1./ c.lif_tau_m);
-            n.v_m[i] += leak + (i_ext[i] + rx_synaptic_io);
+            let leak = (-(n.v_m[i] - c.v_rest)) * (c.dt / c.lif_tau_m);
+            n.v_m[i] += leak + (i_ext[i] + rx_synaptic_io) * c.dt;
 
 
             // shift the queue
@@ -102,10 +102,6 @@ impl SnnSystems {
                 n.v_m[i] = c.v_rest;
                 n.trace_pre[i] += 1.0;
 
-                // lateral inhibition: suppressing everyone slightly
-                for j in 0..c.n_neurons {
-                    n.v_m[j] -= c.spike_global_inhibition;
-                }
 
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
@@ -121,7 +117,9 @@ impl SnnSystems {
                     // n.v_m[target] += s.weights[idx] + global_inhibition;
                     //println!("SPIKE! Neuron {} fired. Connection range: {} to {}", i, start, end);
                     // instead of firing, deposit in spike mailbox/queue
-                    target_q[delay.min(q_len-1)] += weight;
+                    // target_q[delay.min(q_len-1)] += weight;
+                    // also lateral inhibition
+                    target_q[delay.min(q_len-1)] += weight - c.spike_global_inhibition;
 
                     n.trace_post[target] += 0.5;
                 }
@@ -141,7 +139,7 @@ impl SnnSystems {
                     let target = s.targets[idx];
 
                     let delta_w = (n.trace_post[target] - c.stdp_depression_factor) * c.stdp_learning_rate;
-                    s.weights[idx] = (s.weights[idx] + delta_w).clamp(0.0, 5.0);
+                    s.weights[idx] = (s.weights[idx] + delta_w * c.dt).clamp(0.0, 5.0);
                 }
             }
         }
@@ -149,8 +147,9 @@ impl SnnSystems {
 
     // System 4: Homeostasis of threshold
     pub fn homeostasis(n: &mut NeuralBuffer, c: &SnnConfig) {
+        let theta_decay = f32::exp(-c.dt / c.homeostasis_tau);
         for i in 0..c.n_neurons {
-            n.theta[i] = c.homeostasis_theta_base + (n.theta[i] - c.homeostasis_theta_base) * c.homeostasis_theta_decay;
+            n.theta[i] = c.homeostasis_theta_base + (n.theta[i] - c.homeostasis_theta_base) * theta_decay;
             if n.spikes[i] > 0 {
                 n.theta[i] += c.homeostasis_theta_step;
             }
@@ -159,18 +158,22 @@ impl SnnSystems {
 
     // System 5: Weight decay
     pub fn weight_decay(synapses: &mut SynapticBuffer, c: &SnnConfig) {
+        let decay_factor = f32::exp(-c.dt/ c.weight_decay_tau);
         for w in synapses.weights.iter_mut() {
-            *w *= c.weight_decay_rate;
+            *w *= decay_factor;
 
-            if *w < 0.001 { *w = 0.; }
+            if *w < 0.0001 { *w = 0.; }
         }
     }
 
     // System 6: Structural plasticity - birth synapses occasionally
     pub fn structural_plasticity(n: &NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
+        let sprout_prob = (c.structural_sprout_chance) * c.dt;
         for i in 0..n.v_m.len() {
             // only sprout from spiking neurons
-            if n.spikes[i] > 0 && rand::random::<f32>() < c.structural_sprout_chance {
+            if n.spikes[i] > 0 && (rand::random::<f32>() < sprout_prob) {
+                println!("SProuting when prob: {sprout_prob}");
+
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
                 
@@ -181,11 +184,17 @@ impl SnnSystems {
                 }
 
                 // kill old and find far away
-                if s.weights[weakest] < 0.5 {
-                    let target = (rand::random::<f32>() * n.v_m.len() as f32) as usize;
+                if s.weights[weakest] < 0.1 {
+                    let target = (rand::random::<f32>() * c.n_neurons as f32) as usize;
+                    if target == i { continue; } // avoid self-loop
                     s.targets[weakest] = target;
-                    s.weights[weakest] = 1.; // init weight
+                    s.weights[weakest] = 0.5; // init weight
+
+                    let q_limit = n.spike_queue[target].len() as f32;
+                    s.delays[weakest] = (rand::random::<f32>() * (q_limit - 1.) + 1.) as u32;
+                    println!("SProuting when prob: {sprout_prob}, from {weakest} to {target}");
                 }
+
             }
         }
     }

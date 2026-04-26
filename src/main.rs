@@ -59,15 +59,17 @@ fn main() {
                 sim_time += 1.;
 
 
+                // Sin Pulses staggered
                 // SnnSystems::ext_signal(
                 //     ExtSignal::SinPulse { 
                 //         pulse: Pulse {
-                //             magnitude: 100.,
-                //             duration: 2000.,
-                //             interval: 100.,
+                //             magnitude: 5.,
+                //             duration: 220.,
+                //             interval: 440.,
                 //         }, 
                 //         offset: 0., 
                 //         group_size: 0.1, // has to be ratio 
+                //         group_offset: 0
                 //     }, 
                 //     sim_time, 
                 //     &snn.synapses, 
@@ -75,13 +77,31 @@ fn main() {
                 //     &mut i_ext
                 // );
 
+                // SnnSystems::ext_signal(
+                //     ExtSignal::SinPulse { 
+                //         pulse: Pulse {
+                //             magnitude: 15.,
+                //             duration: 200.,
+                //             interval: 1000.,
+                //         }, 
+                //         offset: 0., 
+                //         group_size: 0.1, // has to be ratio 
+                //         group_offset: (&snn.config.n_neurons / 5) as usize
+                //     }, 
+                //     sim_time, 
+                //     &snn.synapses, 
+                //     &snn.config, 
+                //     &mut i_ext
+                // );
+
+                // Migrating food  
                 SnnSystems::ext_signal(
                     core::engine::ExtSignal::MigratingFood {
                         amplitude: 1000., 
-                        migration_period: 140., 
+                        migration_period: 500., 
                         current_food_index: &mut current_food_index,
                         visited_stack: &mut visited_stack, 
-                        stack_memory: 8
+                        stack_memory: 4
                     }, 
                     sim_time,
                     &snn.synapses, 
@@ -89,9 +109,9 @@ fn main() {
                     &mut i_ext
                 );
                 
-                SnnSystems::lif(&mut snn.neurons, &snn.config, &i_ext);
-                
                 SnnSystems::spike(&mut snn.neurons, &snn.synapses, &snn.config);
+                
+                SnnSystems::lif(&mut snn.neurons, &snn.config, &i_ext);
                 
                 SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config);
 

@@ -25,6 +25,8 @@ pub struct SynapticBuffer {
 pub struct SnnConfig {
     pub n_neurons: usize,
     pub connectivity: f32,
+
+    pub dt: f32,
     
     pub v_rest: f32,
     
@@ -41,12 +43,13 @@ pub struct SnnConfig {
     pub stdp_depression_factor: f32,
 
     // Threshold homeostasis system
+    pub homeostasis_tau: f32,
     pub homeostasis_theta_decay: f32,
     pub homeostasis_theta_base: f32,
     pub homeostasis_theta_step: f32,
 
     // Weight decay system
-    pub weight_decay_rate: f32,
+    pub weight_decay_tau: f32,
 
     // Structural plasticity system
     pub structural_sprout_chance: f32,
