@@ -21,9 +21,9 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 2.;
-    let attraction_s = 5.;
-    let gravity = 2.;
+    let repulsion_s = 5.;
+    let attraction_s = 1.;
+    let gravity = 3.;
     
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
@@ -59,7 +59,7 @@ impl RenderSystems {
           let diff = sprites[target_id].pos - sprites[i].pos;
           let dist = diff.length();
 
-          let force = diff.normalize_or_zero() * (dist * weight * attraction_s);
+          let force = diff.normalize_or_zero() * (dist * weight * weight * attraction_s);
           sprites[i].vel += force * dt;
           sprites[target_id].vel -= force * dt;
         }

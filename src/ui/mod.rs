@@ -75,15 +75,14 @@ pub async fn run(state_handle: Arc<SharedState>) {
         smooth_fps = smooth_fps + alpha * (current_fps - smooth_fps);
 
         // RenderSystems::animate_movement(&mut sprites, dt);
-        // Replaced animate_movement system with animate_physics_step
         RenderSystems::apply_forces(&snapshot, &mut sprites, dt);
         RenderSystems::animate_physics_step(&mut sprites, dt);
 
-        RenderSystems::update_node_sprites(&snapshot, &mut sprites, dt);
         RenderSystems::animate_sprite_energy(&mut sprites, dt);
-
-
+        
+        
         // rendering systems
+        RenderSystems::update_node_sprites(&snapshot, &mut sprites, dt);
         RenderSystems::clear_bg();
         RenderSystems::draw_synapses(&snapshot, &sprites);
         RenderSystems::draw_threshold_rings(&snapshot, &sprites);

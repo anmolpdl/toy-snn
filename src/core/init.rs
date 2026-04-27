@@ -4,30 +4,30 @@ impl SnnCore {
     pub fn new() -> Self {
         let config = SnnConfig {
             n_neurons: 100,
-            connectivity: 3.,
+            connectivity: 20.,
             dt: 1.,
 
             v_rest: -70.0,
             lif_tau_m: 20.0,
             stdp_tau: 20.0,
             
-            max_spike_delay: 1,
+            max_spike_delay: 16,
             
-            spike_global_inhibition: 0.001, // how much each spike inhibits
+            spike_global_inhibition: 0.01, // how much each spike inhibits
             
-            stdp_learning_rate: 0.02, // how fast to learn
+            stdp_learning_rate: 0.15, // how fast to learn
             stdp_depression_factor: 0.01, // penalty for out-of-sync
 
             homeostasis_tau: 1000.,
             homeostasis_theta_base: -50.,
-            homeostasis_theta_decay: 0.998,
-            homeostasis_theta_step: 0.02,
+            homeostasis_theta_decay: 0.995,
+            homeostasis_theta_step: 0.1,
 
-            weight_decay_tau: 1000.,
+            weight_decay_tau: 3000.,
 
-            structural_sprout_chance: 0.2,
+            structural_sprout_chance: 0.5,
             
-            synaptic_neuronal_budget: 30.0,
+            synaptic_neuronal_budget: 20.0,
         };
 
         let neurons = NeuralBuffer {
@@ -55,7 +55,7 @@ impl SnnCore {
                     weights.push(rand::random::<f32>() * 2.5 + 0.5);
                     targets.push(j);
 
-                    delays.push((rand::random::<f32>() * 14.0 + 1.0) as u32); // random delay
+                    delays.push((rand::random::<f32>() * 5. + 1.0) as u32); // random delay
                     count += 1;
                 }
             }

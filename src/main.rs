@@ -20,11 +20,11 @@ fn main() {
     // 2. SNN Core thread
     thread::spawn(move || {
         let mut sim_time = 0.;
-        let mut visited_stack: Vec<usize> = Vec::new();
-        let mut current_food_index: usize = 0;
 
+        // Initialize core
         let mut snn = SnnCore::new();
 
+        // Initialize external inputs
         let mut i_ext = vec![0.0; snn.config.n_neurons];
 
         // Timing variables for publishing
@@ -38,7 +38,11 @@ fn main() {
         let report_interval = Duration::from_secs(1);
         // timing ends
         
-        
+        // init for migrating food
+        let mut visited_stack: Vec<usize> = Vec::new();
+        let mut current_food_index: usize = 0;
+        // init for migrating food ends
+
         // Main ECS Loop
         loop {
             // register engine runs/s 
@@ -49,81 +53,75 @@ fn main() {
                 last_report = Instant::now();
             }
             
-            accumulated_time += last_real_time.elapsed().as_secs_f32() * 1000.0;
+            accumulated_time += last_real_time.elapsed().as_secs_f64() * 1000.0;
             last_real_time = Instant::now();
             let mut did_update = false;
             
 
-            while accumulated_time >= 1. {
+            while accumulated_time >= snn.config.dt as f64 {
                 // increase simulation time
                 sim_time += 1.;
 
 
                 // Sin Pulses staggered
-                // SnnSystems::ext_signal(
-                //     ExtSignal::SinPulse { 
-                //         pulse: Pulse {
-                //             magnitude: 5.,
-                //             duration: 220.,
-                //             interval: 440.,
-                //         }, 
-                //         offset: 0., 
-                //         group_size: 0.1, // has to be ratio 
-                //         group_offset: 0
-                //     }, 
-                //     sim_time, 
-                //     &snn.synapses, 
-                //     &snn.config, 
-                //     &mut i_ext
-                // );
-
-                // SnnSystems::ext_signal(
-                //     ExtSignal::SinPulse { 
-                //         pulse: Pulse {
-                //             magnitude: 15.,
-                //             duration: 200.,
-                //             interval: 1000.,
-                //         }, 
-                //         offset: 0., 
-                //         group_size: 0.1, // has to be ratio 
-                //         group_offset: (&snn.config.n_neurons / 5) as usize
-                //     }, 
-                //     sim_time, 
-                //     &snn.synapses, 
-                //     &snn.config, 
-                //     &mut i_ext
-                // );
-
-                // Migrating food  
                 SnnSystems::ext_signal(
-                    core::engine::ExtSignal::MigratingFood {
-                        amplitude: 1000., 
-                        migration_period: 500., 
-                        current_food_index: &mut current_food_index,
-                        visited_stack: &mut visited_stack, 
-                        stack_memory: 4
+                    ExtSignal::SinPulse { 
+                        pulse: Pulse {
+                            magnitude: 1.5,
+                            duration: 220.,
+                            interval: 440.,
+                        }, 
+                        offset: 0., 
+                        group_size: 0.05, // has to be ratio 
+                        group_offset: 0
                     }, 
-                    sim_time,
+                    sim_time, 
                     &snn.synapses, 
                     &snn.config, 
                     &mut i_ext
                 );
+
+                SnnSystems::ext_signal(
+                    ExtSignal::SinPulse { 
+                        pulse: Pulse {
+                            magnitude: 1.5,
+                            duration: 237.,
+                            interval: 437.,
+                        }, 
+                        offset: 110., 
+                        group_size: 0.05, // has to be ratio 
+                        group_offset: (&snn.config.n_neurons* 4 / 5) as usize
+                    }, 
+                    sim_time, 
+                    &snn.synapses, 
+                    &snn.config, 
+                    &mut i_ext
+                );
+
+                // Migrating food  
+                // SnnSystems::ext_signal(
+                //     core::engine::ExtSignal::MigratingFood {
+                //         amplitude: 1000., 
+                //         migration_period: 500., 
+                //         current_food_index: &mut current_food_index,
+                //         visited_stack: &mut visited_stack, 
+                //         stack_memory: 4
+                //     }, 
+                //     sim_time,
+                //     &snn.synapses, 
+                //     &snn.config, 
+                //     &mut i_ext
+                // );
                 
                 SnnSystems::spike(&mut snn.neurons, &snn.synapses, &snn.config);
-                
                 SnnSystems::lif(&mut snn.neurons, &snn.config, &i_ext);
-                
                 SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config);
-
                 SnnSystems::homeostasis(&mut snn.neurons, &snn.config);
-
                 SnnSystems::weight_decay(&mut snn.synapses, &snn.config);
-
                 SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses, &snn.config);
-                
                 SnnSystems::synaptic_scaling(&mut snn.synapses, &snn.config);
 
-                accumulated_time -= 1.;
+                accumulated_time -= snn.config.dt as f64;
                 did_update = true;
             }
 

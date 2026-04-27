@@ -17,16 +17,18 @@ impl SnnSystems {
 
     // System 0: External signal input
     pub fn ext_signal(choice: ExtSignal, sim_time: f32, s: &SynapticBuffer, c: &SnnConfig, i_ext: &mut[f32]) {
-        i_ext.fill(0.);
+        // i_ext.fill(0.);
         match choice {
             ExtSignal::SinPulse{pulse, offset, group_size, group_offset}=> { 
-                
-                if (sim_time + offset) % pulse.interval < pulse.duration {
+                let local_time = sim_time + offset;
+                let time_in_period = local_time % pulse.interval;
+                if time_in_period < pulse.duration {
                     let progress = (sim_time % pulse.interval) / pulse.duration;
                     let amplitude = (progress * std::f32::consts::PI).sin();
 
                     for i in 0..((c.n_neurons as f32 * group_size).ceil() as usize) {
                         i_ext[i + group_offset] = pulse.magnitude * amplitude;
+                        // println!("Group offset: {group_offset}")
                     }
                 }
             },
@@ -162,17 +164,17 @@ impl SnnSystems {
         for w in synapses.weights.iter_mut() {
             *w *= decay_factor;
 
-            if *w < 0.0001 { *w = 0.; }
+            if *w < 0.5 { *w = 0.; }
         }
     }
 
     // System 6: Structural plasticity - birth synapses occasionally
     pub fn structural_plasticity(n: &NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
-        let sprout_prob = (c.structural_sprout_chance) * c.dt;
+        let sprout_prob = c.structural_sprout_chance * c.dt;
         for i in 0..n.v_m.len() {
             // only sprout from spiking neurons
             if n.spikes[i] > 0 && (rand::random::<f32>() < sprout_prob) {
-                println!("SProuting when prob: {sprout_prob}");
+                // println!("SProuting when prob: {sprout_prob}");
 
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
@@ -188,11 +190,11 @@ impl SnnSystems {
                     let target = (rand::random::<f32>() * c.n_neurons as f32) as usize;
                     if target == i { continue; } // avoid self-loop
                     s.targets[weakest] = target;
-                    s.weights[weakest] = 0.5; // init weight
+                    s.weights[weakest] = 1.5; // init weight
 
                     let q_limit = n.spike_queue[target].len() as f32;
                     s.delays[weakest] = (rand::random::<f32>() * (q_limit - 1.) + 1.) as u32;
-                    println!("SProuting when prob: {sprout_prob}, from {weakest} to {target}");
+                    // println!("SProuting when prob: {sprout_prob}, from {weakest} to {target}");
                 }
 
             }
