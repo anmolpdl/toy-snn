@@ -76,6 +76,10 @@ impl SnnSystems {
             // pull from queue
             let rx_synaptic_io = queue[0];
 
+            if rx_synaptic_io > 0. {
+                n.trace_post[i] += 0.5; // just touched by a signal
+            }
+
             let leak = (-(n.v_m[i] - c.v_rest)) * (c.dt / c.lif_tau_m);
             n.v_m[i] += leak + (i_ext[i] + rx_synaptic_io) * c.dt;
 
@@ -108,6 +112,10 @@ impl SnnSystems {
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
 
+                for j in 0..c.n_neurons {
+                    n.v_m[j] -= c.spike_global_inhibition;
+                }
+
                 for idx in start..end {
                     let target = s.targets[idx];
                     let weight = s.weights[idx];
@@ -116,7 +124,7 @@ impl SnnSystems {
                     let target_q = &mut n.spike_queue[target];
                     let q_len = target_q.len();
 
-                    // n.v_m[target] += s.weights[idx] + global_inhibition;
+                    n.v_m[target] += s.weights[idx] + c.spike_global_inhibition;
                     //println!("SPIKE! Neuron {} fired. Connection range: {} to {}", i, start, end);
                     // instead of firing, deposit in spike mailbox/queue
                     // target_q[delay.min(q_len-1)] += weight;
@@ -133,15 +141,29 @@ impl SnnSystems {
     // System 3: STDP (Plasticity)
     pub fn stdp(n: &mut NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
         for i in 0..c.n_neurons {
+            let start = s.row_offsets[i];
+            let end = s.row_offsets[i+1];
+            // causal -> look at trace_post
             if n.spikes[i] > 0 {
-                let start = s.row_offsets[i];
-                let end = s.row_offsets[i+1];
-
                 for idx in start..end {
                     let target = s.targets[idx];
+                    let w = s.weights[idx];
 
-                    let delta_w = (n.trace_post[target] - c.stdp_depression_factor) * c.stdp_learning_rate;
-                    s.weights[idx] = (s.weights[idx] + delta_w * c.dt).clamp(0.0, 5.0);
+                    let delta_w = (n.trace_post[target] - c.stdp_depression_factor) * c.stdp_learning_rate * (c.w_max - w);
+                    s.weights[idx] = (w + delta_w * c.dt).clamp(0.0, c.w_max);
+                }
+            }
+
+            // anti-causal -> look at trace_pre
+            for idx in start..end {
+                let target = s.targets[idx];
+                if n.spikes[target] > 0 {
+                    let w = s.weights[idx];
+
+                    // depress stronger synapses more
+                    let delta_w = (n.trace_pre[i] - c.stdp_depression_factor) * c.stdp_learning_rate* w;
+
+                    s.weights[idx] = (w + delta_w * c.dt).clamp(0., c.w_max);
                 }
             }
         }
@@ -190,7 +212,7 @@ impl SnnSystems {
                     let target = (rand::random::<f32>() * c.n_neurons as f32) as usize;
                     if target == i { continue; } // avoid self-loop
                     s.targets[weakest] = target;
-                    s.weights[weakest] = 1.5; // init weight
+                    s.weights[weakest] = 0.2 * c.w_max; // init weight
 
                     let q_limit = n.spike_queue[target].len() as f32;
                     s.delays[weakest] = (rand::random::<f32>() * (q_limit - 1.) + 1.) as u32;

@@ -7,23 +7,24 @@ impl SnnCore {
             connectivity: 20.,
             dt: 1.,
 
+            w_max: 5.,
+
             v_rest: -70.0,
             lif_tau_m: 20.0,
-            stdp_tau: 20.0,
+            stdp_tau: 40.0,
             
             max_spike_delay: 16,
             
-            spike_global_inhibition: 0.01, // how much each spike inhibits
+            spike_global_inhibition: 0.2, // how much each spike inhibits
             
-            stdp_learning_rate: 0.15, // how fast to learn
-            stdp_depression_factor: 0.01, // penalty for out-of-sync
+            stdp_learning_rate: 0.3, // how fast to learn
+            stdp_depression_factor: 0.02, // penalty for out-of-sync
 
-            homeostasis_tau: 1000.,
+            homeostasis_tau: 3000.,
             homeostasis_theta_base: -50.,
-            homeostasis_theta_decay: 0.995,
             homeostasis_theta_step: 0.1,
 
-            weight_decay_tau: 3000.,
+            weight_decay_tau: 5000.,
 
             structural_sprout_chance: 0.5,
             

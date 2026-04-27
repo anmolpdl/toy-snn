@@ -10,6 +10,7 @@ pub struct SnnSnapshot {
     pub targets: Vec<usize>,
     pub row_offsets: Vec<usize>,
     pub size: usize,
+    pub i_ext: Vec<f32>
 }
 
 pub struct SharedState {
@@ -25,7 +26,8 @@ impl SharedState {
                 weights: Vec::new(),
                 targets: Vec::new(),
                 row_offsets: Vec::new(),
-                size: 0
+                size: 0,
+                i_ext: Vec::new()
             });
         Self {
             inner: ArcSwap::from(initial),
@@ -33,7 +35,7 @@ impl SharedState {
     }
 
     // call this to publish latest values
-    pub fn publish_snapshot(&self, v_m: &[f32], spikes: &[u32], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize]) {
+    pub fn publish_snapshot(&self, v_m: &[f32], spikes: &[u32], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize], i_ext: &[f32]) {
         let size = v_m.len();
         self.inner.store(Arc::new(SnnSnapshot {
             v_m: v_m.to_vec(), 
@@ -42,21 +44,13 @@ impl SharedState {
             weights: weights.to_vec(),
             targets: targets.to_vec(),
             row_offsets: row_offsets.to_vec(),
-            size
+            size,
+            i_ext: i_ext.to_vec()
         }));
     }
 
     // any observer can call this to get a copy
     pub fn get_snapshot(&self) -> Arc<SnnSnapshot> {
         self.inner.load_full()
-    }
-
-    pub fn request_resize(&self, new_size: usize) {
-        // We publish empty snapshot with new size
-        // consumers should re-alloc when this happens
-        self.inner.store(Arc::new(SnnSnapshot {
-            size: new_size,
-            ..Default::default()
-         }))
     }
 }

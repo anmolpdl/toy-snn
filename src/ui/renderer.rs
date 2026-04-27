@@ -172,52 +172,6 @@ impl RenderSystems {
     draw_text(&format!("FPS: {}", fps), x, 80.0, 20.0, fps_col);
   }
 
-  // System: calculate target position for each neuron
-  pub fn calculate_targets(s: &SnnSnapshot, sprites: &mut [NodeSprite]) {
-      let w = screen_width();
-      let h = screen_height();
-
-      // vertical padding
-      let v_margin = 150.0;
-      let usable_h = h - (v_margin * 2.0);
-
-      let input_count = (s.size / 5) as f32;
-      let output_count = (s.size - (s.size* 5/ 6)) as f32;
-
-
-      for i in 0..s.size {
-          // mapping neuron index to screen regions
-          sprites[i].vel = if i < s.size / 5 {
-              let norm_idx = i as f32 / (input_count-1.0).max(1.0);
-              Vec2::new(w * 0.1, v_margin + norm_idx * usable_h)
-          } else if i > s.size * 5/6 {
-              let row = (i - s.size* 5/6) as f32;
-              let norm_idx = row / (output_count - 1.0).max(1.0);
-              Vec2::new(w * 0.9, v_margin + norm_idx * usable_h)
-          } else {
-              let idx = (i - s.size / 5) as f32;
-              let cols = 8.0;
-
-              let x_spacing = w * 0.07;
-              let y_spacing = h * 0.08;
-
-              let col = idx % cols;
-              let row = (idx / cols).floor();
-              Vec2::new(w * 0.25 + col * x_spacing, 180.0 + row * y_spacing)
-          }
-      }
-  }
-
-  // System: interpolation to target
-  pub fn animate_movement(sprites: &mut [NodeSprite], dt: f32) {
-      let speed = 2.0;
-      let factor = 1.0 - f32::exp(-speed*dt);
-      
-      for s in sprites.iter_mut() {
-          s.pos = s.pos.lerp(s.vel, factor);
-      }
-  }
-
   // System: animation decay to cool down pulse
   pub fn animate_sprite_energy(sprites: &mut [NodeSprite], dt: f32) {
       let node_size: f32 = 6.5 - (sprites.len() as f32 / 400.).min(6.); 
@@ -257,4 +211,28 @@ impl RenderSystems {
       }
   }
 
+
+  pub fn draw_ext_aura(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
+    let decay_tau = 10.;
+    let decay_factor = f32::exp(-dt/decay_tau);
+
+    for i in 0..s.size {
+      let ext_val = s.i_ext[i];
+      let sprite = &mut sprites[i];
+
+      if ext_val > 0. {
+        sprite.stim_glow = (sprite.stim_glow + (ext_val / 10.) * dt).min(1.);
+      }
+      
+      sprite.stim_glow *= decay_factor;
+      
+
+      if sprite.stim_glow > 0.01 {
+        let glow_radius = sprite.size * (1. + sprite.stim_glow);
+        let alpha = (sprite.stim_glow * 0.4).clamp(0.2, 0.7);
+
+        draw_circle(sprite.pos.x, sprite.pos.y, glow_radius, Color::new(0.2, 0.2, 0.7, alpha));
+      }
+    }
+  }
 }

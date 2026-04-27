@@ -84,7 +84,7 @@ fn main() {
                 SnnSystems::ext_signal(
                     ExtSignal::SinPulse { 
                         pulse: Pulse {
-                            magnitude: 1.5,
+                            magnitude: 1.1,
                             duration: 237.,
                             interval: 437.,
                         }, 
@@ -133,6 +133,7 @@ fn main() {
                     &snn.synapses.weights,
                     &snn.synapses.targets,
                     &snn.synapses.row_offsets,
+                    &i_ext
                 );
                 snn.neurons.spikes.fill(0);
                 last_publish = Instant::now();
