@@ -224,7 +224,7 @@ impl SnnSystems {
     }
 
     // System 7: Synaptic scaling to enable metabolic budget
-    pub fn synaptic_scaling(s: &mut SynapticBuffer, c: &SnnConfig) {
+    pub fn metabolic_budget(s: &mut SynapticBuffer, c: &SnnConfig) {
         for i in 0..c.n_neurons {
             let start = s.row_offsets[i];
             let end = s.row_offsets[i+1];

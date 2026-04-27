@@ -156,20 +156,35 @@ impl RenderSystems {
 
   // System: HUD
   pub fn draw_hud(s: &SnnSnapshot, fps: f32) {
-    let main_col = Color::new(0.05, 0.1, 0.05, 0.9);
-    let alert_col = Color::new(0.9, 0.7, 0.1, 1.0);
-
     let x = 30.0;
+    let color = WHITE;
+    
+    let metrics_count = s.sys_metrics.len() as f32;
+    let box_height = 105. + (metrics_count * 20.);
+
 
     // Header box
-    draw_rectangle(x - 10.0, 15.0, 240.0, 85.0, Color::new(0.9, 0.9, 0.8, 0.3));
-
-    // dynamic fps color
-    let fps_col = if fps < 30.0 { alert_col } else { main_col };
+    draw_rectangle(x - 10.0, 15.0, 240.0, box_height, Color::new(0.9, 0.9, 0.8, 0.3));
     
-    draw_text("SNN :: ACTIVE", x, 35.0, 22.0, main_col);
-    draw_text(&format!("NEURONS: {}", s.size), x, 60.0, 20.0, main_col);
-    draw_text(&format!("FPS: {}", fps), x, 80.0, 20.0, fps_col);
+    draw_text("SNN :: ACTIVE", x, 35.0, 22.0, color);
+    draw_text(&format!("NEURONS: {}", s.size), x, 60.0, 20.0, color);
+    draw_text(&format!("FPS: {}", fps), x, 80.0, 20.0, color);
+
+    let total_ns: f32 = s.sys_metrics.values().sum();
+    let total_us  = (total_ns / 1000.).round();
+
+    draw_text(&format!("Total load: {total_us} us / dt"), x, 105., 18., color);
+
+    let mut y_offset = 130.;
+    let mut sorted_metrics: Vec<_> = s.sys_metrics.iter().collect();
+    sorted_metrics.sort_by(|a, b| b.1.partial_cmp(a.1).unwrap_or(std::cmp::Ordering::Equal) );
+    
+    for (name, time) in sorted_metrics {
+      let sys_percent = (time * 0.1 / total_us).round();
+      let text = format!("{}: {}%", name.to_uppercase(), sys_percent);
+      draw_text(&text, x, y_offset, 18., Color::new(0.8, 0.8, 0.7, 1.0));
+      y_offset += 20.;
+    }
   }
 
   // System: animation decay to cool down pulse

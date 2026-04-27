@@ -1,7 +1,22 @@
+macro_rules! sys_benchmark {
+  ($metrics: expr, $name: expr, $body: expr) => {
+    let start = Instant::now();
+    let result = $body;
+    let elapsed = start.elapsed().as_nanos() as f32;
+
+    let entry = $metrics.entry($name.to_string()).or_insert(elapsed);
+    *entry = *entry * 0.95 + elapsed * 0.05;
+    result
+  }
+}
+
 mod core;
 mod state;
 mod ui;
+mod utils;
 
+use std::collections::HashMap;
+use std::f64::consts::E;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -9,6 +24,7 @@ use crate::core::{SnnCore};
 use crate::core::engine::{Pulse, SnnSystems, ExtSignal};
 use crate::state::SharedState;
 use std::sync::Arc;
+
 
 fn main() {
     // let n_neurons: usize = 20 * 40;
@@ -37,6 +53,10 @@ fn main() {
         let publish_interval = Duration::from_millis(8);
         let report_interval = Duration::from_secs(1);
         // timing ends
+
+        // util: sys metrics macro
+        let mut engine_metrics = HashMap::<String, f32>::new();
+        // util: sys metrics macro ends
         
         // init for migrating food
         let mut visited_stack: Vec<usize> = Vec::new();
@@ -113,13 +133,13 @@ fn main() {
                 //     &mut i_ext
                 // );
                 
-                SnnSystems::spike(&mut snn.neurons, &snn.synapses, &snn.config);
-                SnnSystems::lif(&mut snn.neurons, &snn.config, &i_ext);
-                SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config);
-                SnnSystems::homeostasis(&mut snn.neurons, &snn.config);
-                SnnSystems::weight_decay(&mut snn.synapses, &snn.config);
-                SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses, &snn.config);
-                SnnSystems::synaptic_scaling(&mut snn.synapses, &snn.config);
+                sys_benchmark![engine_metrics, "spike", SnnSystems::spike(&mut snn.neurons, &snn.synapses, &snn.config)];
+                sys_benchmark![engine_metrics, "lif", SnnSystems::lif(&mut snn.neurons, &snn.config, &i_ext)];
+                sys_benchmark![engine_metrics, "stdp", SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config)];
+                sys_benchmark![engine_metrics, "homeostasis", SnnSystems::homeostasis(&mut snn.neurons, &snn.config)];
+                sys_benchmark![engine_metrics, "weight_decay", SnnSystems::weight_decay(&mut snn.synapses, &snn.config)];
+                sys_benchmark![engine_metrics, "sprout", SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses, &snn.config)];
+                sys_benchmark![engine_metrics, "budget", SnnSystems::metabolic_budget(&mut snn.synapses, &snn.config)];
 
                 accumulated_time -= snn.config.dt as f64;
                 did_update = true;
@@ -133,7 +153,8 @@ fn main() {
                     &snn.synapses.weights,
                     &snn.synapses.targets,
                     &snn.synapses.row_offsets,
-                    &i_ext
+                    &i_ext,
+                    &engine_metrics
                 );
                 snn.neurons.spikes.fill(0);
                 last_publish = Instant::now();
