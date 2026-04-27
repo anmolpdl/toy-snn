@@ -13,7 +13,6 @@ macro_rules! sys_benchmark {
 mod core;
 mod state;
 mod ui;
-mod utils;
 
 use std::collections::HashMap;
 use std::f64::consts::E;
