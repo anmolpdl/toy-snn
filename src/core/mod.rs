@@ -56,6 +56,10 @@ pub struct SnnConfig {
     
     // Synaptic scaling system
     pub synaptic_neuronal_budget: f32,
+    
+    // Basal noise system
+    pub poisson_noise_intensity: f32,
+    pub poisson_noise_density: f32,
 
 }
 

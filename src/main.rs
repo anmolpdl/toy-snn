@@ -1,12 +1,11 @@
 macro_rules! sys_benchmark {
   ($metrics: expr, $name: expr, $body: expr) => {
     let start = Instant::now();
-    let result = $body;
+    $body;
     let elapsed = start.elapsed().as_nanos() as f32;
 
     let entry = $metrics.entry($name.to_string()).or_insert(elapsed);
     *entry = *entry * 0.95 + elapsed * 0.05;
-    result
   }
 }
 
@@ -15,7 +14,6 @@ mod state;
 mod ui;
 
 use std::collections::HashMap;
-use std::f64::consts::E;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -81,13 +79,14 @@ fn main() {
                 // increase simulation time
                 sim_time += 1.;
 
+                i_ext.fill(0.);
 
                 // Sin Pulses staggered
                 SnnSystems::ext_signal(
                     ExtSignal::SinPulse { 
                         pulse: Pulse {
-                            magnitude: 1.5,
-                            duration: 220.,
+                            magnitude: 120.,
+                            duration: 440.,
                             interval: 440.,
                         }, 
                         offset: 0., 
@@ -103,11 +102,11 @@ fn main() {
                 SnnSystems::ext_signal(
                     ExtSignal::SinPulse { 
                         pulse: Pulse {
-                            magnitude: 1.1,
-                            duration: 237.,
-                            interval: 437.,
+                            magnitude: 120.,
+                            duration: 440.,
+                            interval: 440.,
                         }, 
-                        offset: 110., 
+                        offset: 60., 
                         group_size: 0.05, // has to be ratio 
                         group_offset: (&snn.config.n_neurons* 4 / 5) as usize
                     }, 
@@ -120,11 +119,11 @@ fn main() {
                 // Migrating food  
                 // SnnSystems::ext_signal(
                 //     core::engine::ExtSignal::MigratingFood {
-                //         amplitude: 1000., 
-                //         migration_period: 500., 
+                //         amplitude: 300., 
+                //         migration_period: 300., 
                 //         current_food_index: &mut current_food_index,
                 //         visited_stack: &mut visited_stack, 
-                //         stack_memory: 4
+                //         stack_memory: 7
                 //     }, 
                 //     sim_time,
                 //     &snn.synapses, 
@@ -139,13 +138,16 @@ fn main() {
                 sys_benchmark![engine_metrics, "weight_decay", SnnSystems::weight_decay(&mut snn.synapses, &snn.config)];
                 sys_benchmark![engine_metrics, "sprout", SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses, &snn.config)];
                 sys_benchmark![engine_metrics, "budget", SnnSystems::metabolic_budget(&mut snn.synapses, &snn.config)];
+                sys_benchmark![engine_metrics, "noise", SnnSystems::poisson_noise(&mut snn.neurons, &snn.config)];
 
+                snn.neurons.spikes.fill(0);
                 accumulated_time -= snn.config.dt as f64;
                 did_update = true;
             }
 
             if did_update & (last_publish.elapsed() >= publish_interval) {
                 shared_state.publish_snapshot(
+                    snn.config.dt,
                     &snn.neurons.v_m,
                     &snn.neurons.spikes,
                     &snn.neurons.theta,
@@ -155,7 +157,6 @@ fn main() {
                     &i_ext,
                     &engine_metrics
                 );
-                snn.neurons.spikes.fill(0);
                 last_publish = Instant::now();
             }
 

@@ -23,7 +23,7 @@ impl RenderSystems {
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
     let repulsion_s = 5.;
     let attraction_s = 1.;
-    let gravity = 3.;
+    let gravity = 9.8;
     
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
@@ -140,7 +140,7 @@ impl RenderSystems {
       let p = sprites[i].pos;
       let theta = s.theta[i];
 
-      let ring_r = sprites[i].size + (theta+50.0).abs() * 2.5;
+      let ring_r = sprites[i].size + (theta+50.0).abs() * 0.5;
       let color = Color::new(0.2, 0.3, 0.2, 0.6);
 
       draw_circle_lines(p.x, p.y, ring_r, 1.0, color);
@@ -207,11 +207,12 @@ impl RenderSystems {
           let sprite = &mut sprites[i];
 
           if s.spikes[i] > 0 {
-              // snap to large size when spiked, decay back 
-              sprite.energy = 1.0;
-              sprite.health = (sprite.health + 0.1).min(1.0);
+            // snap to large size when spiked, decay back 
+            sprite.energy = 1.0;
+            sprite.health = (sprite.health + 0.15).min(1.0);
           } else {
-            sprite.health -= 0.05 * dt; 
+            sprite.energy *= f32::exp(-dt / 2000.);
+            sprite.health *= f32::exp(-dt / 5000.);
           }
 
           let rest_color = Color::new(0.9, 0.9, 0.8, 1.0);
