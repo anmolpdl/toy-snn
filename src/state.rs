@@ -6,7 +6,7 @@ pub struct SnnSnapshot {
     pub dt: f32,
 
     pub v_m: Vec<f32>,
-    pub spikes: Vec<u32>,
+    pub spiking: Vec<bool>,
     pub theta: Vec<f32>,
     pub weights: Vec<f32>,
     pub targets: Vec<usize>,
@@ -26,7 +26,7 @@ impl SharedState {
         let initial = Arc::new(SnnSnapshot {
                 dt: 1.,
                 v_m: Vec::new(),
-                spikes: Vec::new(),
+                spiking: Vec::new(),
                 theta: Vec::new(),
                 weights: Vec::new(),
                 targets: Vec::new(),
@@ -42,12 +42,12 @@ impl SharedState {
     }
 
     // call this to publish latest values
-    pub fn publish_snapshot(&self, dt: f32, v_m: &[f32], spikes: &[u32], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize], i_ext: &[f32], sys_metrics: &HashMap<String, f32>) {
+    pub fn publish_snapshot(&self, dt: f32, v_m: &[f32], spiking: &[bool], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize], i_ext: &[f32], sys_metrics: &HashMap<String, f32>) {
         let size = v_m.len();
         self.inner.store(Arc::new(SnnSnapshot {
             dt: dt,
             v_m: v_m.to_vec(), 
-            spikes: spikes.to_vec(), 
+            spiking: spiking.to_vec(), 
             theta: theta.to_vec(),
             weights: weights.to_vec(),
             targets: targets.to_vec(),

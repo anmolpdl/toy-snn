@@ -7,7 +7,7 @@ pub struct NeuralBuffer {
     pub theta: Vec<f32>,
     pub trace_pre: Vec<f32>,
     pub trace_post: Vec<f32>,
-    pub spikes: Vec<u32>,
+    pub spiking: Vec<bool>,
 
     // for mailbox
     pub spike_queue: Vec<Vec<f32>>,
@@ -56,6 +56,7 @@ pub struct SnnConfig {
     
     // Synaptic scaling system
     pub synaptic_neuronal_budget: f32,
+    pub metabolic_scaling_tau: f32,
     
     // Basal noise system
     pub poisson_noise_intensity: f32,

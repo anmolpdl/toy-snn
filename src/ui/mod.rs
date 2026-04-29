@@ -31,7 +31,7 @@ pub async fn run(state_handle: Arc<SharedState>) {
             pos: Vec2::new(screen_width()/2.0, screen_height()/2.0) + offset,
             vel: Vec2::ZERO,
             color: BLUE,
-            size: 5.0,
+            size: 7.0,
             energy: 0.,
             health: 1.,
             stim_glow: 0.
@@ -68,9 +68,9 @@ pub async fn run(state_handle: Arc<SharedState>) {
         // External input
         RenderSystems::draw_ext_aura(&snapshot, &mut sprites, snapshot.dt);
         
-        // rendering systems
-        RenderSystems::draw_threshold_rings(&snapshot, &sprites);
         RenderSystems::draw_nodes(&sprites);
+        
+        RenderSystems::draw_threshold_rings(&snapshot, &sprites);
         
         
         RenderSystems::draw_hud(&snapshot, smooth_fps);

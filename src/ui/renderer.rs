@@ -21,9 +21,9 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 5.;
+    let repulsion_s = 2.5;
     let attraction_s = 1.;
-    let gravity = 9.8;
+    let gravity = 7.;
     
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
@@ -31,12 +31,12 @@ impl RenderSystems {
     // repulsion: neurons push away from each other
     for i in 0..size {
       for j in i+1..size {
-        if i == j || sprites[j].health < 0.25 { continue; }
+        if i == j { continue; }
         let diff = sprites[i].pos - sprites[j].pos;
         let dist_sq = diff.length_squared() + 100.0; // softening factor
 
-        let force = diff.normalize() * (repulsion_s * 1000000. / (dist_sq + 10.));
-        
+        let mut force = diff.normalize() * (repulsion_s * 1000000. / (dist_sq + 10.));
+        if sprites[i].health < 0.25 && sprites[j].health < 0.25  { force *= (sprites[i].health * sprites[j].health).min(0.001); }
         sprites[i].vel += force * dt;
         sprites[j].vel -= force * dt;
       }
@@ -117,7 +117,7 @@ impl RenderSystems {
           let target_id = s.targets[idx];
           let p2 = sprites[target_id].pos;
 
-          let activity_boost = if s.spikes[i] > 0 || s.spikes[target_id] > 0 {2.} else {1.};
+          let activity_boost = if s.v_m[i] > s.theta[i] || s.v_m[target_id] > s.theta[target_id] {2.} else {1.};
 
           let thickness = (weight * 0.5 * activity_boost).clamp(0.8, 8.0);
           let alpha = (weight/5.0).clamp(0.1, 0.4);
@@ -140,8 +140,8 @@ impl RenderSystems {
       let p = sprites[i].pos;
       let theta = s.theta[i];
 
-      let ring_r = sprites[i].size + (theta+50.0).abs() * 0.5;
-      let color = Color::new(0.2, 0.3, 0.2, 0.6);
+      let ring_r = sprites[i].size + (theta + 50.0).abs() * 0.1;
+      let color = Color::new(0.1, 0.2, 0.15, 0.7);
 
       draw_circle_lines(p.x, p.y, ring_r, 1.0, color);
     }
@@ -189,8 +189,8 @@ impl RenderSystems {
 
   // System: animation decay to cool down pulse
   pub fn animate_sprite_energy(sprites: &mut [NodeSprite], dt: f32) {
-      let node_size: f32 = 6.5 - (sprites.len() as f32 / 400.).min(6.); 
-      let pulse_size: f32 = 6.5 - (sprites.len() as f32 / 400.).min(6.);
+      let node_size: f32 = 6. - (sprites.len() as f32 / 400.).min(6.); 
+      let pulse_size: f32 = 8.5 - (sprites.len() as f32 / 400.).min(6.);
       for s in sprites.iter_mut() {
           let half_life = 0.3; // seconds for energy to drop by half
           let decay = f32::powf(0.5, dt/half_life);
@@ -205,14 +205,14 @@ impl RenderSystems {
   pub fn update_node_sprites(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
       for i in 0..s.size {
           let sprite = &mut sprites[i];
-
-          if s.spikes[i] > 0 {
+          
+          sprite.energy *= f32::exp(-dt / 1000.);
+          sprite.health *= f32::exp(-dt / 5000.);
+          
+          if s.spiking[i] {
             // snap to large size when spiked, decay back 
             sprite.energy = 1.0;
             sprite.health = (sprite.health + 0.15).min(1.0);
-          } else {
-            sprite.energy *= f32::exp(-dt / 2000.);
-            sprite.health *= f32::exp(-dt / 5000.);
           }
 
           let rest_color = Color::new(0.9, 0.9, 0.8, 1.0);

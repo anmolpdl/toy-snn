@@ -37,7 +37,7 @@ impl SnnSystems {
                     let end = s.row_offsets[*current_food_index + 1];
 
                     let mut strongest_neighbor = *current_food_index;
-                    let mut max_w = -1.;
+                    let mut max_w = 0.01;
 
                     for idx in start..end {
                         if s.weights[idx] > max_w && !visited_stack.contains(&s.targets[idx]) {
@@ -102,7 +102,7 @@ impl SnnSystems {
                 //triggered
                 //println!("Neuron {}:: DEBUG inside system_spike, voltage: {}, threshold: {}, row_offsets: {:?}", i, n.v_m[i], n.theta[i], s.row_offsets);
 
-                n.spikes[i] += 1;
+                n.spiking[i] = true;
                 n.v_m[i] = c.v_rest;
                 n.trace_pre[i] += 1.0;
 
@@ -134,25 +134,27 @@ impl SnnSystems {
         for i in 0..c.n_neurons {
             let start = s.row_offsets[i];
             let end = s.row_offsets[i+1];
-            // causal -> look at trace_post
-            if n.spikes[i] > 0 {
-                for idx in start..end {
-                    let target = s.targets[idx];
-                    let w = s.weights[idx];
 
+            let pre_spiking = n.v_m[i] >= n.theta[i];
+            
+            for idx in start..end {
+                let target = s.targets[idx];
+                let post_spiking = n.v_m[target] >= n.theta[target];
+                
+                
+                // causal -> look at trace_post
+                if pre_spiking {
+                    let w = s.weights[idx];
                     let delta_w = n.trace_post[target] * c.stdp_learning_rate * (c.w_max - w);
                     s.weights[idx] = (w + delta_w * c.dt).clamp(0.0, c.w_max);
                 }
-            }
-
-            // anti-causal -> look at trace_pre
-            for idx in start..end {
-                let target = s.targets[idx];
-                if n.spikes[target] > 0 {
+                
+                // anti-causal -> look at trace_pre
+                if post_spiking {
                     let w = s.weights[idx];
 
                     // depress stronger synapses more
-                    let delta_w = (n.trace_pre[i] - c.stdp_depression_factor) * c.stdp_learning_rate* w;
+                    let delta_w = (c.stdp_depression_factor - n.trace_pre[i]).max(0.) * c.stdp_learning_rate * w;
 
                     s.weights[idx] = (w + delta_w * c.dt).clamp(0., c.w_max);
                 }
@@ -165,7 +167,7 @@ impl SnnSystems {
         let theta_decay = f32::exp(-c.dt / c.homeostasis_tau);
         for i in 0..c.n_neurons {
             n.theta[i] = c.homeostasis_theta_base + (n.theta[i] - c.homeostasis_theta_base) * theta_decay;
-            if n.spikes[i] > 0 {
+            if n.v_m[i] >= n.theta[i] {
                 n.theta[i] += c.homeostasis_theta_step;
             }
         }
@@ -175,11 +177,11 @@ impl SnnSystems {
     pub fn weight_decay(synapses: &mut SynapticBuffer, c: &SnnConfig) {
         let decay_factor = f32::exp(-c.dt/ c.weight_decay_tau);
         for w in synapses.weights.iter_mut() {
-            if *w > 0.7 { *w *= decay_factor.powf(0.5); } // less decay for bigger weights??
-            else { *w *= decay_factor; } 
+            // if *w > 2. { *w *= decay_factor.powf(0.5); } // less decay for bigger weights??
+            *w *= decay_factor;
             
 
-            if *w < 0.01 { *w = 0.; } // snap too small weights to 0
+            if *w < 0.001 { *w = 0.; } // snap too small weights to 0
         }
     }
 
@@ -188,7 +190,7 @@ impl SnnSystems {
         let sprout_prob = c.structural_sprout_chance * c.dt;
         for i in 0..n.v_m.len() {
             // only sprout from spiking neurons
-            if n.spikes[i] > 0 && (rand::random::<f32>() < sprout_prob) {
+            if n.v_m[i] >= n.theta[i] && (rand::random::<f32>() < sprout_prob) {
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
                 
@@ -199,11 +201,11 @@ impl SnnSystems {
                 }
 
                 // kill old and find far away
-                if s.weights[weakest] < 0.2 {
+                if s.weights[weakest] < 0.1 {
                     let target = (rand::random::<f32>() * c.n_neurons as f32) as usize;
                     if target == i { continue; } // avoid self-loop
                     s.targets[weakest] = target;
-                    s.weights[weakest] = 0.05 * c.w_max; // init weight
+                    s.weights[weakest] = 0.01 * c.w_max; // init weight
 
                     let q_limit = n.spike_queue[target].len() as f32;
                     s.delays[weakest] = (rand::random::<f32>() * (q_limit - 1.) + 1.) as u32;
@@ -216,6 +218,8 @@ impl SnnSystems {
 
     // System 7: Synaptic scaling to enable metabolic budget
     pub fn metabolic_budget(s: &mut SynapticBuffer, c: &SnnConfig) {
+        let scale_factor = c.dt / c.metabolic_scaling_tau;
+
         for i in 0..c.n_neurons {
             let start = s.row_offsets[i];
             let end = s.row_offsets[i+1];
@@ -223,9 +227,10 @@ impl SnnSystems {
             let sum : f32 = s.weights[start..end].iter().sum();
 
             if sum > c.synaptic_neuronal_budget {
-                let scale_factor = c.synaptic_neuronal_budget / sum;
+                let overflow = (sum - c.synaptic_neuronal_budget) / sum;
+                let decay = 1. - (overflow * scale_factor);
                 for idx in start..end {
-                    s.weights[idx] *= scale_factor;
+                    s.weights[idx] *= decay;
                 }
             }
         }
