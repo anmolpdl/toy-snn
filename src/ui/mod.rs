@@ -53,8 +53,7 @@ pub async fn run(state_handle: Arc<SharedState>) {
         // doing exp. moving avg
         let current_fps = get_fps() as f32;
         smooth_fps = smooth_fps + alpha * (current_fps - smooth_fps);
-
-        // RenderSystems::animate_movement(&mut sprites, dt);
+        
         RenderSystems::apply_forces(&snapshot, &mut sprites, ui_physics_dt);
         RenderSystems::animate_physics_step(&mut sprites, ui_physics_dt);
         

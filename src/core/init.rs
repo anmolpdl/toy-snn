@@ -4,7 +4,7 @@ impl SnnCore {
     pub fn new() -> Self {
         let config = SnnConfig {
             n_neurons: 100,
-            connectivity: 5.,
+            connectivity: 10.,
             dt: 1.,
 
             w_max: 8.,
@@ -17,16 +17,16 @@ impl SnnCore {
             
             spike_global_inhibition: 0.5, // how much each spike inhibits
             
-            stdp_learning_rate: 0.2, // how fast to learn
-            stdp_depression_factor: 0.1, // penalty for out-of-sync
+            stdp_learning_rate: 0.5, // how fast to learn
+            stdp_depression_factor: 0.01, // penalty for out-of-sync
 
             homeostasis_tau: 4000.,
             homeostasis_theta_base: -50.,
             homeostasis_theta_step: 0.1,
 
-            weight_decay_tau: 10000.,
+            weight_decay_tau: 2000.,
 
-            structural_sprout_chance: 0.5,
+            structural_sprout_chance: 0.05,
             
             synaptic_neuronal_budget: 25.0,
             metabolic_scaling_tau: 4000.,

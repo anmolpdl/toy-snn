@@ -1,3 +1,6 @@
+use std::simd::prelude::*;
+type F32Vec = f32x8;
+
 use crate::core::{NeuralBuffer, SynapticBuffer, SnnConfig};
 
 pub struct Pulse {
@@ -154,9 +157,8 @@ impl SnnSystems {
                     let w = s.weights[idx];
 
                     // depress stronger synapses more
-                    let delta_w = (c.stdp_depression_factor - n.trace_pre[i]).max(0.) * c.stdp_learning_rate * w;
-
-                    s.weights[idx] = (w + delta_w * c.dt).clamp(0., c.w_max);
+                    let delta_w = n.trace_pre[i] * c.stdp_depression_factor * c.stdp_learning_rate * w;
+                    s.weights[idx] = (w - delta_w * c.dt).clamp(0., c.w_max);
                 }
             }
         }
@@ -185,12 +187,36 @@ impl SnnSystems {
         }
     }
 
+    // System 5a: Weight decay with SIMD
+    pub fn weight_decay_simd(synapses: &mut SynapticBuffer, c: &SnnConfig) {
+        let decay_factor = f32::exp(-c.dt/ c.weight_decay_tau);
+        let decay_simd = F32Vec::splat(decay_factor);
+        let min_threshold = F32Vec::splat(0.001);
+        let zero = F32Vec::splat(0.);
+
+        let (prefix, middle, suffix) = synapses.weights.as_simd_mut::<8>();
+
+        for chunk in middle {
+            let mut w = *chunk * decay_simd;
+
+            let mask = w.simd_ge(min_threshold);
+            *chunk = mask.select(w, zero);
+        }
+
+        // leftovers with normal logic
+        for w in prefix.iter_mut().chain(suffix.iter_mut()) {
+            *w *= decay_factor;
+            if *w < 0.001 { *w = 0.; }
+        }
+
+    }
+
     // System 6: Structural plasticity - birth synapses occasionally
     pub fn structural_plasticity(n: &NeuralBuffer, s: &mut SynapticBuffer, c: &SnnConfig) {
         let sprout_prob = c.structural_sprout_chance * c.dt;
         for i in 0..n.v_m.len() {
             // only sprout from spiking neurons
-            if n.v_m[i] >= n.theta[i] && (rand::random::<f32>() < sprout_prob) {
+            if n.spiking[i] && (rand::random::<f32>() < sprout_prob) {
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
                 
