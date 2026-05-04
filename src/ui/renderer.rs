@@ -28,22 +28,29 @@ impl RenderSystems {
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
 
-    // repulsion: neurons push away from each other
-    for i in 0..size {
-      for j in i+1..size {
-        if i == j { continue; }
-        let diff = sprites[i].pos - sprites[j].pos;
-        let dist_sq = diff.length_squared() + 100.0; // softening factor
+    // life hack to stop maybe crashing once n_neurons exceeds a big number 
+    // disable repulsion and gravity then
+    if size < 7000 {
 
-        let mut force = diff.normalize() * (repulsion_s * 1000000. / (dist_sq + 10.));
-        if sprites[i].health < 0.25 && sprites[j].health < 0.25  { force *= (sprites[i].health * sprites[j].health).min(0.001); }
-        sprites[i].vel += force * dt;
-        sprites[j].vel -= force * dt;
+      // repulsion: neurons push away from each other
+      for i in 0..size {
+        for j in i+1..size {
+          if i == j { continue; }
+          let diff = sprites[i].pos - sprites[j].pos;
+          let dist_sq = diff.length_squared() + 100.0; // softening factor
+  
+          if dist_sq > 0.01 {
+            let mut force = diff.normalize() * (repulsion_s * 1000000. / (dist_sq + 10.));
+            if sprites[i].health < 0.25 && sprites[j].health < 0.25  { force *= (sprites[i].health * sprites[j].health).min(0.001); }
+            sprites[i].vel += force * dt;
+            sprites[j].vel -= force * dt;
+          }
+        }
+  
+        // gravity: everything towards center
+        let to_center = center - sprites[i].pos;
+        sprites[i].vel += to_center * gravity * dt;
       }
-
-      // gravity: everything towards center
-      let to_center = center - sprites[i].pos;
-      sprites[i].vel += to_center * gravity * dt;
     }
 
     // attraction due to weights
@@ -105,7 +112,7 @@ impl RenderSystems {
 
   // System: draw synapse connections between neurons
   pub fn draw_synapses(s: &SnnSnapshot, sprites: &[NodeSprite]) {
-    for i in 0..s.size {
+    for i in 0..s.n_neurons {
       let start = s.row_offsets[i];
       let end = s.row_offsets[i+1];
       let p1 = sprites[i].pos;
@@ -136,7 +143,7 @@ impl RenderSystems {
 
   // System: draw threshold rings
   pub fn draw_threshold_rings(s: &SnnSnapshot, sprites: &[NodeSprite]) {
-    for i in 0..s.size {
+    for i in 0..s.n_neurons {
       let p = sprites[i].pos;
       let theta = s.theta[i];
 
@@ -167,7 +174,7 @@ impl RenderSystems {
     draw_rectangle(x - 10.0, 15.0, 240.0, box_height, Color::new(0.9, 0.9, 0.8, 0.3));
     
     draw_text("SNN :: ACTIVE", x, 35.0, 22.0, color);
-    draw_text(&format!("NEURONS: {}", s.size), x, 60.0, 20.0, color);
+    draw_text(&format!("NEURONS: {}", s.n_neurons), x, 60.0, 20.0, color);
     draw_text(&format!("FPS: {}", fps), x, 80.0, 20.0, color);
 
     let total_ns: f32 = s.sys_metrics.values().sum();
@@ -203,7 +210,7 @@ impl RenderSystems {
 
   // System: update sprite visual traits
   pub fn update_node_sprites(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-      for i in 0..s.size {
+      for i in 0..s.n_neurons {
           let sprite = &mut sprites[i];
           
           sprite.energy *= f32::exp(-dt / 1000.);
@@ -232,7 +239,7 @@ impl RenderSystems {
     let decay_tau = 10.;
     let decay_factor = f32::exp(-dt/decay_tau);
 
-    for i in 0..s.size {
+    for i in 0..s.n_neurons {
       let ext_val = s.i_ext[i];
       let sprite = &mut sprites[i];
 

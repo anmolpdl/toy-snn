@@ -3,35 +3,36 @@ use crate::core::{SnnCore, NeuralBuffer, SynapticBuffer, SnnConfig};
 impl SnnCore {
     pub fn new() -> Self {
         let config = SnnConfig {
-            n_neurons: 100,
-            connectivity: 10.,
-            dt: 1.,
+            n_neurons: 150,
+            connectivity: 3.,
+            dt: 0.2,
 
-            w_max: 8.,
+            w_max: 10.,
 
             v_rest: -70.0,
-            lif_tau_m: 20.0,
-            stdp_tau: 100.0,
+            lif_tau_m: 8.0,
+            stdp_tau: 12.0,
             
-            max_spike_delay: 16,
+            max_spike_delay: 8,
             
-            spike_global_inhibition: 0.5, // how much each spike inhibits
+            spike_global_inhibition: 5., // how much each spike inhibits
             
-            stdp_learning_rate: 0.5, // how fast to learn
-            stdp_depression_factor: 0.01, // penalty for out-of-sync
+            stdp_learning_rate: 0.25, // how fast to learn
+            stdp_depression_factor: 0.1, // penalty for out-of-sync
 
-            homeostasis_tau: 4000.,
+            homeostasis_tau: 5000.,
             homeostasis_theta_base: -50.,
-            homeostasis_theta_step: 0.1,
+            homeostasis_theta_step: 0.5,
 
-            weight_decay_tau: 2000.,
+            weight_decay_tau: 2500.,
 
-            structural_sprout_chance: 0.05,
+            structural_sprout_chance: 0.15,
             
-            synaptic_neuronal_budget: 25.0,
-            metabolic_scaling_tau: 4000.,
+            synaptic_neuronal_budget: 20.0,
+            metabolic_scaling_tau: 1000.,
+            metabolic_scaling_poisson: 0.1,
 
-            poisson_noise_intensity: 35.,
+            poisson_noise_intensity: 30.,
             poisson_noise_density: 0.01
         };
 
@@ -42,10 +43,12 @@ impl SnnCore {
             trace_post: vec![0.0; config.n_neurons],
             spiking: vec![false; config.n_neurons],
 
-            spike_queue: vec![vec![0.; config.max_spike_delay]; config.n_neurons],
+            // circular buffer
+            spike_queue: vec![0.; config.max_spike_delay * config.n_neurons],
+            queue_ptr: 0,
         };
 
-        let mut weights = Vec::new();
+        let mut weights = Vec::with_capacity(config.n_neurons * config.connectivity as usize);
         let mut targets = Vec::new();
         let mut row_offsets = vec![0; config.n_neurons+1];
         let mut delays = Vec::new();

@@ -10,7 +10,8 @@ pub struct NeuralBuffer {
     pub spiking: Vec<bool>,
 
     // for mailbox
-    pub spike_queue: Vec<Vec<f32>>,
+    pub spike_queue: Vec<f32>,
+    pub queue_ptr: usize,
 }
 
 // Synaptic components
@@ -57,6 +58,7 @@ pub struct SnnConfig {
     // Synaptic scaling system
     pub synaptic_neuronal_budget: f32,
     pub metabolic_scaling_tau: f32,
+    pub metabolic_scaling_poisson: f32,
     
     // Basal noise system
     pub poisson_noise_intensity: f32,

@@ -4,6 +4,7 @@ use std::{collections::HashMap, sync::Arc};
 #[derive(Clone, Default)]
 pub struct SnnSnapshot {
     pub dt: f32,
+    pub n_neurons: usize,
 
     pub v_m: Vec<f32>,
     pub spiking: Vec<bool>,
@@ -11,7 +12,6 @@ pub struct SnnSnapshot {
     pub weights: Vec<f32>,
     pub targets: Vec<usize>,
     pub row_offsets: Vec<usize>,
-    pub size: usize,
     pub i_ext: Vec<f32>,
 
     pub sys_metrics: HashMap<String, f32>,
@@ -24,6 +24,7 @@ pub struct SharedState {
 impl SharedState {
     pub fn new() -> Self {
         let initial = Arc::new(SnnSnapshot {
+                n_neurons: 0,
                 dt: 1.,
                 v_m: Vec::new(),
                 spiking: Vec::new(),
@@ -31,7 +32,6 @@ impl SharedState {
                 weights: Vec::new(),
                 targets: Vec::new(),
                 row_offsets: Vec::new(),
-                size: 0,
                 i_ext: Vec::new(),
 
                 sys_metrics: HashMap::new(),
@@ -42,17 +42,16 @@ impl SharedState {
     }
 
     // call this to publish latest values
-    pub fn publish_snapshot(&self, dt: f32, v_m: &[f32], spiking: &[bool], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize], i_ext: &[f32], sys_metrics: &HashMap<String, f32>) {
-        let size = v_m.len();
+    pub fn publish_snapshot(&self, dt: f32, n_neurons: usize, v_m: &[f32], spiking: &[bool], theta: &[f32], weights: &[f32], targets: &[usize], row_offsets: &[usize], i_ext: &[f32], sys_metrics: &HashMap<String, f32>) {
         self.inner.store(Arc::new(SnnSnapshot {
             dt: dt,
+            n_neurons: n_neurons,
             v_m: v_m.to_vec(), 
             spiking: spiking.to_vec(), 
             theta: theta.to_vec(),
             weights: weights.to_vec(),
             targets: targets.to_vec(),
             row_offsets: row_offsets.to_vec(),
-            size: size,
             i_ext: i_ext.to_vec(),
 
             sys_metrics: sys_metrics.clone(),
