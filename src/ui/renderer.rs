@@ -21,8 +21,8 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 2.5;
-    let attraction_s = 1.;
+    let repulsion_s = 2.8;
+    let attraction_s = 1.5;
     let gravity = 7.;
     
     let size = sprites.len();
@@ -178,7 +178,7 @@ impl RenderSystems {
     draw_text(&format!("FPS: {}", fps), x, 80.0, 20.0, color);
 
     let total_ns: f32 = s.sys_metrics.values().sum();
-    let total_us  = (total_ns / 1000.).round();
+    let total_us  = (total_ns.round() / 1000.);
 
     draw_text(&format!("Total load: {total_us} us / dt"), x, 105., 18., color);
 

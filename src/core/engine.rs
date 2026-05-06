@@ -40,7 +40,7 @@ impl SnnSystems {
                     let end = s.row_offsets[*current_food_index + 1];
 
                     let mut strongest_neighbor = *current_food_index;
-                    let mut max_w = 0.01;
+                    let mut max_w = 0.0001;
 
                     for idx in start..end {
                         if s.weights[idx] > max_w && !visited_stack.contains(&s.targets[idx]) {
@@ -198,7 +198,7 @@ impl SnnSystems {
             *w *= decay_factor;
             
 
-            if *w < 0.01 * c.w_max { *w = 0.; } // snap too small weights to 0
+            if *w < 0.005 * c.w_max { *w = 0.; } // snap too small weights to 0
         }
     }
 
@@ -243,11 +243,11 @@ impl SnnSystems {
                     }
     
                     // kill old and find far away
-                    if s.weights[weakest] < 0.1 {
+                    if s.weights[weakest] < 0.01 * c.w_max {
                         let target = (rand::random::<f32>() * c.n_neurons as f32) as usize;
                         if target == i { continue; } // avoid self-loop
                         s.targets[weakest] = target;
-                        s.weights[weakest] = 0.1 * c.w_max; // init weight
+                        s.weights[weakest] = 0.08 * c.w_max; // init weight
     
                         // let q_limit: f32 = n.spike_queue[target].len() as f32;
                         s.delays[weakest] = (rand::random::<f32>() * (c.max_spike_delay as f32 - 1.) + 1.) as u32;

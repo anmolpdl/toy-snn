@@ -3,11 +3,11 @@ use crate::core::{SnnCore, NeuralBuffer, SynapticBuffer, SnnConfig};
 impl SnnCore {
     pub fn new() -> Self {
         let config = SnnConfig {
-            n_neurons: 150,
-            connectivity: 3.,
-            dt: 0.2,
+            n_neurons: 100,
+            connectivity: 5.,
+            dt: 1.,
 
-            w_max: 10.,
+            w_max: 15.,
 
             v_rest: -70.0,
             lif_tau_m: 8.0,
@@ -15,25 +15,25 @@ impl SnnCore {
             
             max_spike_delay: 8,
             
-            spike_global_inhibition: 5., // how much each spike inhibits
+            spike_global_inhibition: 1., // how much each spike inhibits
             
-            stdp_learning_rate: 0.25, // how fast to learn
-            stdp_depression_factor: 0.1, // penalty for out-of-sync
+            stdp_learning_rate: 0.2, // how fast to learn
+            stdp_depression_factor: 0.005, // penalty for out-of-sync
 
             homeostasis_tau: 5000.,
             homeostasis_theta_base: -50.,
-            homeostasis_theta_step: 0.5,
+            homeostasis_theta_step: 0.1,
 
-            weight_decay_tau: 2500.,
+            weight_decay_tau: 1200.,
 
-            structural_sprout_chance: 0.15,
+            structural_sprout_chance: 0.02,
             
-            synaptic_neuronal_budget: 20.0,
-            metabolic_scaling_tau: 1000.,
+            synaptic_neuronal_budget: 25.0,
+            metabolic_scaling_tau: 2000.,
             metabolic_scaling_poisson: 0.1,
 
             poisson_noise_intensity: 30.,
-            poisson_noise_density: 0.01
+            poisson_noise_density: 0.001
         };
 
         let neurons = NeuralBuffer {
