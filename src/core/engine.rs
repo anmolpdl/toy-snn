@@ -69,22 +69,20 @@ impl SnnSystems {
     // System 1: Leaky Integrate and Fire
     pub fn lif(n: &mut NeuralBuffer, c: &SnnConfig, i_ext: &[f32]) {
         let trace_decay = f32::exp(-c.dt / c.stdp_tau);
+        let v_leak = f32::exp(-c.dt / c.stdp_tau);
 
         for i in 0..c.n_neurons {
             let q_idx = i * c.max_spike_delay + n.queue_ptr;
-            let rx_synaptic_io = n.spike_queue[q_idx];
-
-            if rx_synaptic_io > 0. {
-                n.trace_post[i] += 0.5; // just touched by a signal
-            }
             // pull from queue
-
-            let total_current = -(n.v_m[i] - c.v_rest) + i_ext[i] + rx_synaptic_io;
-            n.v_m[i] += total_current * (c.dt / c.lif_tau_m);
-
+            let rx_synaptic_io = n.spike_queue[q_idx];
 
             // clear what we read
             n.spike_queue[q_idx] = 0.;
+
+            // update membrane potential
+            let v_decayed = (n.v_m[i] - c.v_rest) * v_leak + c.v_rest;
+            let input_gain =  (i_ext[i] + rx_synaptic_io) * (c.dt / c.lif_tau_m);
+            n.v_m[i] = v_decayed + input_gain;
 
             // decay traces - now exponential
             n.trace_pre[i] *= trace_decay;
@@ -100,7 +98,7 @@ impl SnnSystems {
         let mut spike_count = 0;
         for i in 0..c.n_neurons {
             // reset from previous frame
-            // n.spiking[i] = false;
+            n.spiking[i] = false;
             if n.v_m[i] >= n.theta[i] {
                 //triggered
                 //println!("Neuron {}:: DEBUG inside system_spike, voltage: {}, threshold: {}, row_offsets: {:?}", i, n.v_m[i], n.theta[i], s.row_offsets);
@@ -108,15 +106,13 @@ impl SnnSystems {
 
                 n.spiking[i] = true;
                 n.v_m[i] = c.v_rest;
-                n.trace_pre[i] += 1.0;
 
+                // update traces
+                n.trace_pre[i] += 1.0;
+                n.trace_post[i] += 1.0;
 
                 let start = s.row_offsets[i];
                 let end = s.row_offsets[i+1];
-
-                // for j in 0..c.n_neurons {
-                //     n.v_m[j] -= c.spike_global_inhibition;
-                // }
 
                 for idx in start..end {
                     let target = s.targets[idx];
@@ -127,7 +123,6 @@ impl SnnSystems {
                     let q_idx = target * c.max_spike_delay + write_tick;
                     
                     n.spike_queue[q_idx] += weight;
-                    // target_q[delay.min(q_len-1)] += weight + c.spike_global_inhibition;
                 }
             }
         }
@@ -153,25 +148,21 @@ impl SnnSystems {
                 let target = s.targets[idx];
                 // let post_spiking = n.v_m[target] >= n.theta[target];
                 let post_spiking = n.spiking[target];
-                
+                let w = s.weights[idx];
+
+                // LTP
                 // causal -> look at trace_post
                 if pre_spiking {
-                    let ltp_tax = 0.15;
-                    let w = s.weights[idx];
-                    let delta_w = (n.trace_post[target] - ltp_tax).max(-0.1) * c.stdp_learning_rate * (c.w_max - w);
-                    if delta_w.abs() > 1e-6 {
+                    let delta_w = n.trace_post[target] * c.stdp_learning_rate * c.w_max;
+                    if delta_w.abs() > 1e-12 {
                         s.weights[idx] = (w + delta_w * c.dt).clamp(0.0, c.w_max);
                     }
                 }
                 
                 // anti-causal -> look at trace_pre
                 if post_spiking {
-                    let w = s.weights[idx];
-                    let strength_penalty = 1. + (w / c.w_max);
-
-                    // depress stronger synapses more
-                    let delta_w = n.trace_pre[i] * c.stdp_depression_factor * c.stdp_learning_rate * w * strength_penalty;
-                    if delta_w.abs() > 1e-6 {
+                    let delta_w = n.trace_pre[i] * c.stdp_depression_factor * c.stdp_learning_rate * c.w_max;
+                    if delta_w.abs() > 1e-12 {
                         s.weights[idx] = (w - delta_w * c.dt).clamp(0., c.w_max);
                     }
                 }
@@ -250,7 +241,7 @@ impl SnnSystems {
                         s.weights[weakest] = 0.08 * c.w_max; // init weight
     
                         // let q_limit: f32 = n.spike_queue[target].len() as f32;
-                        s.delays[weakest] = (rand::random::<f32>() * (c.max_spike_delay as f32 - 1.) + 1.) as u32;
+                        s.delays[weakest] = (rand::random::<f32>() * (c.max_spike_delay as f32 - 1.).max(0.) + 1.) as u32;
                         // println!("SProuting when prob: {sprout_prob}, from {weakest} to {target}");
                     }
                 }

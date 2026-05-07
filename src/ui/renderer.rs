@@ -21,9 +21,9 @@ impl RenderSystems {
 
   // System: apply repulsive and attractive forces on neurons
   pub fn apply_forces(s: &SnnSnapshot, sprites: &mut [NodeSprite], dt: f32) {
-    let repulsion_s = 2.8;
-    let attraction_s = 1.5;
-    let gravity = 7.;
+    let repulsion_s = 10.;
+    let attraction_s = 100.;
+    let gravity = 9.8;
     
     let size = sprites.len();
     let center = Vec2::new(screen_width() / 2.0, screen_height() / 2.0);
@@ -77,7 +77,7 @@ impl RenderSystems {
   // System: animate sprites to target positions and apply friction
   pub fn animate_physics_step(sprites: &mut [NodeSprite], dt: f32) {
     let friction = 0.8;
-    let max_vel = 20.0;
+    let max_vel = 30.0;
     let margin = 40.0;
     let w = screen_width();
     let h = screen_height();
@@ -120,18 +120,18 @@ impl RenderSystems {
       for idx in start..end {
         let weight = s.weights[idx];
         
-        if weight > 0.05 {
+        if weight > 0.01 {
           let target_id = s.targets[idx];
           let p2 = sprites[target_id].pos;
 
           let activity_boost = if s.v_m[i] > s.theta[i] || s.v_m[target_id] > s.theta[target_id] {2.} else {1.};
 
-          let thickness = (weight * 0.5 * activity_boost).clamp(0.8, 8.0);
-          let alpha = (weight/5.0).clamp(0.1, 0.4);
+          let thickness = (weight * activity_boost).clamp(0., 2.0) * 5.;
+          let alpha = (weight).clamp(0.1, 0.4);
           let color = Color::new(
-            0.1 + (weight/10.0),
+            0.1 + (weight),
             0.1 + (activity_boost/5.),
-            0.3,
+            0.2,
             alpha
           );
           // let color = Color::new(0.1, 0.1, 0.1, alpha);
@@ -147,7 +147,7 @@ impl RenderSystems {
       let p = sprites[i].pos;
       let theta = s.theta[i];
 
-      let ring_r = sprites[i].size + (theta + 50.0).abs() * 0.1;
+      let ring_r = sprites[i].size * (theta-0.95).abs();
       let color = Color::new(0.1, 0.2, 0.15, 0.7);
 
       draw_circle_lines(p.x, p.y, ring_r, 1.0, color);
@@ -213,8 +213,8 @@ impl RenderSystems {
       for i in 0..s.n_neurons {
           let sprite = &mut sprites[i];
           
-          sprite.energy *= f32::exp(-dt / 1000.);
-          sprite.health *= f32::exp(-dt / 5000.);
+          sprite.energy *= f32::exp(-dt / 800.);
+          sprite.health *= f32::exp(-dt / 1500.);
           
           if s.spiking[i] {
             // snap to large size when spiked, decay back 

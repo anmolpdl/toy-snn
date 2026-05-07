@@ -77,7 +77,7 @@ pub async fn run(state_handle: Arc<SharedState>) {
             frame_counter += 1;
             
             // Only calculating forces every 8th frame:
-            if frame_counter % 8 == 0 {
+            if frame_counter % 4 == 0 {
                 RenderSystems::apply_forces(&snapshot, &mut sprites, ui_physics_dt);
             }
     
