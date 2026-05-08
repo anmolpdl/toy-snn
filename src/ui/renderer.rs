@@ -147,7 +147,7 @@ impl RenderSystems {
       let p = sprites[i].pos;
       let theta = s.theta[i];
 
-      let ring_r = sprites[i].size * (theta-0.95).abs();
+      let ring_r = sprites[i].size * (theta).abs();
       let color = Color::new(0.1, 0.2, 0.15, 0.7);
 
       draw_circle_lines(p.x, p.y, ring_r, 1.0, color);

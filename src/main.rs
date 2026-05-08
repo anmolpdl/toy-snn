@@ -83,50 +83,14 @@ fn main() {
 
                 i_ext.fill(0.);
 
-                // Sin Pulses staggered
-                // SnnSystems::ext_signal(
-                //     ExtSignal::SinPulse { 
-                //         pulse: Pulse {
-                //             magnitude: 30.,
-                //             duration: 400.,
-                //             interval: 400.,
-                //         }, 
-                //         offset: 0., 
-                //         group_size: 0.03, // has to be ratio 
-                //         group_offset: 0
-                //     }, 
-                //     sim_time, 
-                //     &snn.synapses, 
-                //     &snn.config, 
-                //     &mut i_ext
-                // );
-
-                // SnnSystems::ext_signal(
-                //     ExtSignal::SinPulse { 
-                //         pulse: Pulse {
-                //             magnitude: 50.,
-                //             duration: 50.,
-                //             interval: 250.,
-                //         }, 
-                //         offset: 120., 
-                //         group_size: 0.03, // has to be ratio 
-                //         group_offset: (&snn.config.n_neurons* 3 / 5) as usize
-                //     }, 
-                //     sim_time, 
-                //     &snn.synapses, 
-                //     &snn.config, 
-                //     &mut i_ext
-                // );
-
-
-                // // Migrating food
+                // Migrating food
                 SnnSystems::ext_signal(
                     core::engine::ExtSignal::MigratingFood {
                         amplitude: 100., 
                         migration_period: 250., 
                         current_food_index: &mut current_food_index,
                         visited_stack: &mut visited_stack, 
-                        stack_memory: 6
+                        stack_memory: 4
                     }, 
                     sim_time,
                     &snn.synapses, 
@@ -139,10 +103,6 @@ fn main() {
                 sys_benchmark![engine_metrics, "stdp", SnnSystems::stdp(&mut snn.neurons, &mut snn.synapses, &snn.config)];
                 sys_benchmark![engine_metrics, "homeostasis", SnnSystems::homeostasis(&mut snn.neurons, &snn.config)];
                 sys_benchmark![engine_metrics, "weight_decay", SnnSystems::weight_decay(&mut snn.synapses, &snn.config)];
-                // sys_benchmark![engine_metrics, "weight_decay_simd", SnnSystems::weight_decay_simd(&mut snn.synapses, &snn.config)];
-                // sys_benchmark![engine_metrics, "sprout", SnnSystems::structural_plasticity(&snn.neurons, &mut snn.synapses, &snn.config)];
-                // sys_benchmark![engine_metrics, "budget", SnnSystems::metabolic_budget(&mut snn.synapses, &snn.config)];
-                // sys_benchmark![engine_metrics, "budget_poisson", SnnSystems::metabolic_budget_poisson(&mut snn.synapses, &snn.config)];
                 sys_benchmark![engine_metrics, "noise", SnnSystems::poisson_noise(&mut snn.neurons, &snn.config)];
 
                 accumulated_time -= snn.config.dt as f64;

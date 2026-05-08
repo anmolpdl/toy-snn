@@ -16,8 +16,6 @@ pub enum ExtSignal<'a> {
 pub struct SnnSystems;
 
 impl SnnSystems {
-
-
     // System 0: External signal input
     pub fn ext_signal(choice: ExtSignal, sim_time: f32, s: &SynapticBuffer, c: &SnnConfig, i_ext: &mut[f32]) {
         match choice {
@@ -175,7 +173,7 @@ impl SnnSystems {
         let theta_decay = f32::exp(-c.dt / c.homeostasis_tau);
         for i in 0..c.n_neurons {
             n.theta[i] = c.homeostasis_theta_base + (n.theta[i] - c.homeostasis_theta_base) * theta_decay;
-            if n.v_m[i] >= n.theta[i] {
+            if n.spiking[i] {
                 n.theta[i] += c.homeostasis_theta_step;
             }
         }
