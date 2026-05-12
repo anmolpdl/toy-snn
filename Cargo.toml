@@ -1,5 +1,5 @@
 [package]
-name = "snn-drone-ecs"
+name = "toy-snn"
 version = "0.2.0"
 edition = "2024"
 
