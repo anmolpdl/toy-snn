@@ -1,5 +1,6 @@
 #![feature(portable_simd)]
 
+
 macro_rules! sys_benchmark {
   ($metrics: expr, $name: expr, $body: expr) => {
     let start = Instant::now();
@@ -14,6 +15,7 @@ macro_rules! sys_benchmark {
 mod core;
 mod state;
 mod ui;
+mod config;
 
 use std::collections::HashMap;
 use std::thread;
@@ -37,7 +39,7 @@ fn main() {
         let mut sim_time = 0.;
 
         // Initialize core
-        let mut snn = SnnCore::new();
+        let mut snn = SnnCore::new(config::SNN_CONFIG);
 
         // Initialize external inputs
         let mut i_ext = vec![0.0; snn.config.n_neurons];
@@ -80,7 +82,6 @@ fn main() {
             while accumulated_time >= snn.config.dt as f64 {
                 // increase simulation time
                 sim_time += 1.;
-
                 i_ext.fill(0.);
 
                 // Migrating food
