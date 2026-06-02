@@ -1,4 +1,5 @@
 # Toy-SNN
+<img width="1198" height="851" alt="Screenshot 2026-06-02 at 17 09 45" src="https://github.com/user-attachments/assets/2b7d8ab1-7d06-4b0a-a50e-242fd452f774" />
 
 This is a demo Spiking Neural Network with Leaky-Integrate and Fire mechanics, with a UI attached to visualize smaller networks. The code is mostly in an ECS style (read more [here](https://austinmorlan.com/posts/entity_component_system/) if you are unfamiliar).
 
